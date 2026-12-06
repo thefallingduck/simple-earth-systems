@@ -1,0 +1,551 @@
+<title>Greening the Continents</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: same lab-bench layout as the Weathering Thermostat. Controls on the left; a geologic timeline strip and four stacked time-series panels on the right; one column on phones. */
+:root {
+  --bg: #f2f4ee;
+  --panel: #ffffff;
+  --ink: #1d2420;
+  --muted: #5a665d;
+  --line: #d4dbd2;
+  --grid: #e7ebe4;
+  --accent: #3f7a3a;       /* fern green: land plants */
+  --plant: #4f8d3f;        /* plant weathering factor */
+  --co2: #3c5a9a;
+  --temp: #c4552d;
+  --ice: #4b8fc4;          /* ice sheets */
+  --volc: #a23b3b;
+  --weath: #2f8a6e;
+  --burial: #7a5a32;       /* coal / organic burial */
+  --ghost: #9aa39c;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141a16; --panel: #1c241f; --ink: #e5ebe6; --muted: #9aa79e; --line: #33403a; --grid: #26302b;
+  --accent: #8fcf7e; --plant: #9ad67f; --co2: #8eaaf0; --temp: #f08a5d; --ice: #7fc0f0; --volc: #e57a7a; --weath: #5fd0a8;
+  --burial: #c9a173; --ghost: #66716a; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #141a16; --panel: #1c241f; --ink: #e5ebe6; --muted: #9aa79e; --line: #33403a; --grid: #26302b;
+  --accent: #8fcf7e; --plant: #9ad67f; --co2: #8eaaf0; --temp: #f08a5d; --ice: #7fc0f0; --volc: #e57a7a; --weath: #5fd0a8;
+  --burial: #c9a173; --ghost: #66716a; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1200px; margin: 0 auto; padding-block: 24px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header h1 { font-family: var(--font-display); font-size: 2rem; margin: 0 0 4px; letter-spacing: -0.01em; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); max-width: 70ch; }
+.eyebrow { font-family: var(--font-data); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-bottom: 6px; }
+
+.grid { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 20px; margin-top: 20px; align-items: start; }
+@media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.controls { display: flex; flex-direction: column; gap: 18px; }
+.controls > div { display: flex; flex-direction: column; gap: 12px; }
+h2 { font-family: var(--font-display); font-size: 1.05rem; margin: 0; }
+h3 { font-family: var(--font-display); font-size: 0.95rem; margin: 0; }
+
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.presets button, .btn { font: inherit; font-size: 0.85rem; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); cursor: pointer; }
+.presets button:hover, .btn:hover { border-color: var(--accent); }
+.presets button[aria-pressed="true"] { background: var(--accent); color: var(--panel); border-color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.ctl { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
+.ctl label { font-weight: 500; font-size: 0.9rem; }
+.ctl output { font-family: var(--font-data); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.ctl input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+.ctl .hint { grid-column: 1 / -1; font-size: 0.78rem; color: var(--muted); }
+.tv { font-family: var(--font-data); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 4px; white-space: nowrap; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+
+.readouts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 560px) { .readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ro { border-left: 3px solid var(--line); padding: 2px 0 2px 10px; min-width: 0; }
+.ro .k { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.ro .v { font-family: var(--font-data); font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.ro .s { font-size: 0.78rem; color: var(--muted); }
+.ro.co2 { border-color: var(--co2); } .ro.temp { border-color: var(--temp); } .ro.ice { border-color: var(--ice); } .ro.plant { border-color: var(--plant); }
+
+.charts { display: flex; flex-direction: column; gap: 14px; }
+.chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.78rem; color: var(--muted); }
+.legend i { display: inline-block; width: 16px; height: 0; border-top: 2.5px solid; vertical-align: middle; margin-right: 5px; }
+.legend i.dash { border-top-style: dashed; }
+.legend i.blk { height: 9px; border: 0; border-radius: 2px; opacity: 0.45; }
+canvas { display: block; width: 100%; height: 180px; }
+canvas.short { height: 130px; }
+canvas#cTL { height: 58px; }
+.miles { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 4px 14px; font-size: 0.8rem; color: var(--muted); }
+.miles b { font-family: var(--font-data); font-weight: 500; color: var(--ink); display: inline-block; min-width: 1.4em; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+.balance { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.balance th, .balance td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.balance th:first-child, .balance td:first-child { text-align: left; }
+.balance td { font-family: var(--font-data); font-size: 0.82rem; }
+.balance td:first-child { font-family: var(--font-body); font-size: 0.85rem; }
+.balance tr.total td { font-weight: 600; border-bottom: 0; }
+.tablewrap { overflow-x: auto; }
+
+.explain { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; margin-top: 20px; }
+@media (max-width: 860px) { .explain { grid-template-columns: 1fr; } }
+.explain p, .explain li { max-width: 65ch; }
+.explain ol { padding-left: 1.2em; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.loop { width: 100%; max-width: 480px; height: auto; display: block; margin: 4px auto 8px; }
+.loop text { font-family: var(--font-body); font-size: 13px; fill: var(--ink); }
+details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+summary { cursor: pointer; font-weight: 600; font-family: var(--font-display); }
+.eq { font-family: var(--font-data); font-size: 0.82rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; overflow-x: auto; white-space: pre; }
+.small { font-size: 0.82rem; color: var(--muted); }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Earth History lab · plants and the carbon cycle</div>
+    <h1>Greening the Continents</h1>
+    <p>Before about 470 million years ago the land was bare rock and thin microbial crusts. Then mosses, then rooted plants, then whole forests spread across the continents. Roots break rock apart and fill soils with acid, so rocks weather faster. This model follows what that did to CO<sub>2</sub> and climate from the Ordovician to the Permian.</p>
+  </header>
+
+  <div class="grid">
+    <aside class="card controls" aria-label="Model controls">
+      <div>
+        <h2>Scenarios</h2>
+        <div class="presets" id="presets"></div>
+      </div>
+
+      <div>
+        <h2>Plants</h2>
+        <p class="small" style="margin:0">Each run starts balanced on bare ground (shaded part of each plot). Plants then change how easily rock weathers.</p>
+        <div class="ctl">
+          <label for="boost">Weathering boost from rooted forests</label><output id="boostOut"></output>
+          <input type="range" id="boost" min="1" max="8" step="0.25">
+          <span class="hint">How much faster rock weathers under a forest than on bare ground, at the same climate. GEOCARB uses ×4. <span class="tv">teaching value</span></span>
+        </div>
+        <div class="ctl">
+          <label for="start">Forests start to spread</label><output id="startOut"></output>
+          <input type="range" id="start" min="360" max="420" step="1">
+          <span class="hint">Rooted vascular plants were around by about 410 Ma. The first trees appear about 385 Ma.</span>
+        </div>
+        <div class="ctl">
+          <label for="dur">Forests take this long to spread</label><output id="durOut"></output>
+          <input type="range" id="dur" min="5" max="60" step="1">
+          <span class="hint">Time from the first trees to forest cover everywhere it can grow.</span>
+        </div>
+        <div class="ctl">
+          <label for="moss">Mosses and lichens first (470–450 Ma)</label><output id="mossOut"></output>
+          <input type="range" id="moss" min="1" max="3" step="0.1">
+          <span class="hint">Early non-vascular plants may have sped up weathering too. ×1 leaves them out. Forests later replace this cover. <span class="tv">teaching value</span></span>
+        </div>
+      </div>
+
+      <div>
+        <h2>Carbon and climate</h2>
+        <div class="ctl">
+          <label for="coal"><span class="swatch" style="background:var(--burial)"></span>Coal-swamp burial (345–300 Ma)</label><output id="coalOut"></output>
+          <input type="range" id="coal" min="0" max="40" step="1">
+          <span class="hint">Extra plant carbon buried in swamps, as a share of what volcanoes add. This also adds oxygen to the air. <span class="tv">teaching value</span></span>
+        </div>
+        <div class="ctl">
+          <label for="dry">Pangaea dries out (after 300 Ma)</label><output id="dryOut"></output>
+          <input type="range" id="dry" min="0.5" max="1" step="0.05">
+          <span class="hint">A giant continent has a dry interior with less rain to weather rock. ×1 leaves this out.</span>
+        </div>
+        <div class="ctl">
+          <label for="volc"><span class="swatch" style="background:var(--volc)"></span>Volcanic outgassing (whole run)</label><output id="volcOut"></output>
+          <input type="range" id="volc" min="0.5" max="2" step="0.05">
+          <span class="hint">How fast volcanoes add CO<sub>2</sub>, compared with today.</span>
+        </div>
+        <div class="ctl">
+          <label for="sens">Climate sensitivity</label><output id="sensOut"></output>
+          <input type="range" id="sens" min="1.5" max="6" step="0.5">
+          <span class="hint">Warming for each doubling of CO<sub>2</sub>. About 3 °C is a central estimate.</span>
+        </div>
+      </div>
+    </aside>
+
+    <section class="charts" aria-label="Model results">
+      <div class="card">
+        <div class="readouts">
+          <div class="ro co2"><div class="k">Bare-ground world</div><div class="v" id="preCO2"></div><div class="s" id="preSub"></div></div>
+          <div class="ro plant"><div class="k">Lowest CO₂</div><div class="v" id="minCO2"></div><div class="s" id="minSub"></div></div>
+          <div class="ro temp"><div class="k">Coldest</div><div class="v" id="minT"></div><div class="s" id="minTSub"></div></div>
+          <div class="ro ice"><div class="k">Ice-sheet climate</div><div class="v" id="iceMyr"></div><div class="s" id="iceSub"></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <canvas id="cTL" role="img" aria-label="Geologic periods and plant milestones"></canvas>
+        <ul class="miles">
+          <li><b>1</b>470 Ma, first land-plant spores</li>
+          <li><b>2</b>430 Ma, first vascular plants (<i>Cooksonia</i>)</li>
+          <li><b>3</b>407 Ma, Rhynie chert, early rooted plants</li>
+          <li><b>4</b>385 Ma, first forests (Gilboa, New York)</li>
+          <li><b>5</b>360 Ma, seed plants spread inland</li>
+          <li><b>6</b>310 Ma, peak coal swamps</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="chart-head"><h3>How easily rock weathers (× modern forests)</h3>
+          <div class="legend"><span><i style="border-color:var(--plant)"></i>this run</span><span class="ghostkey" hidden><i class="dash" style="border-color:var(--ghost)"></i>pinned run</span></div></div>
+        <canvas id="cF" class="short" role="img" aria-label="Plant weathering factor over time"></canvas>
+      </div>
+      <div class="card">
+        <div class="chart-head"><h3>Atmospheric CO₂ (ppm)</h3>
+          <div class="legend"><span><i style="border-color:var(--co2)"></i>this run</span><span class="ghostkey" hidden><i class="dash" style="border-color:var(--ghost)"></i>pinned run</span><span><i class="dash" style="border-color:var(--accent)"></i>bare-ground balance</span></div></div>
+        <canvas id="cCO2" role="img" aria-label="CO2 over time"></canvas>
+      </div>
+      <div class="card">
+        <div class="chart-head"><h3>Global temperature (°C)</h3>
+          <div class="legend"><span><i style="border-color:var(--temp)"></i>this run</span><span class="ghostkey" hidden><i class="dash" style="border-color:var(--ghost)"></i>pinned run</span><span><i class="dash" style="border-color:var(--ice)"></i>ice sheets grow below 17 °C</span><span><i class="blk" style="background:var(--ice)"></i>rock evidence of ice</span></div></div>
+        <canvas id="cT" role="img" aria-label="Temperature over time"></canvas>
+      </div>
+      <div class="card">
+        <div class="chart-head"><h3>Carbon in vs. carbon out (× today's volcanoes)</h3>
+          <div class="legend"><span><i style="border-color:var(--volc)"></i>volcanoes add</span><span><i style="border-color:var(--weath)"></i>silicate weathering removes</span><span><i style="border-color:var(--burial)"></i>coal burial removes</span></div></div>
+        <canvas id="cX" class="short" role="img" aria-label="Carbon fluxes over time"></canvas>
+      </div>
+      <div class="card">
+        <div class="chart-head"><h3>Balance check</h3><span class="small">Why weathering ends up where it started</span></div>
+        <div class="tablewrap">
+          <table class="balance">
+            <thead><tr><th></th><th>Bare ground</th><th id="balEndHead">End of run</th></tr></thead>
+            <tbody>
+              <tr><td>How easily rock weathers (plants, rain)</td><td id="b1a"></td><td id="b1b"></td></tr>
+              <tr><td>Climate push (CO₂ and warmth)</td><td id="b2a"></td><td id="b2b"></td></tr>
+              <tr class="total"><td>Silicate weathering = ease × push</td><td id="b3a"></td><td id="b3b"></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small" id="balNote" style="margin:10px 0 0"></p>
+      </div>
+      <div class="toolbar">
+        <button class="btn" id="pin">Pin this run to compare</button>
+        <button class="btn" id="unpin" hidden>Clear pinned run</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="explain">
+    <section class="card">
+      <h2>How plants turned down the thermostat</h2>
+      <svg class="loop" viewBox="0 0 480 200" role="img" aria-label="Roots and soil acids speed weathering, which removes CO2, cooling the climate until weathering slows back to match volcanoes">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+        <rect x="10" y="10" width="140" height="48" rx="8" fill="var(--bg)" stroke="var(--plant)" stroke-width="2"/>
+        <text x="80" y="31" text-anchor="middle">Roots, fungi,</text><text x="80" y="48" text-anchor="middle">soil acids</text>
+        <rect x="170" y="10" width="140" height="48" rx="8" fill="var(--bg)" stroke="var(--weath)" stroke-width="2"/>
+        <text x="240" y="31" text-anchor="middle">Rock weathers</text><text x="240" y="48" text-anchor="middle">more easily</text>
+        <rect x="330" y="10" width="140" height="48" rx="8" fill="var(--bg)" stroke="var(--co2)" stroke-width="2"/>
+        <text x="400" y="31" text-anchor="middle">CO₂ drawn</text><text x="400" y="48" text-anchor="middle">down</text>
+        <rect x="330" y="140" width="140" height="48" rx="8" fill="var(--bg)" stroke="var(--temp)" stroke-width="2"/>
+        <text x="400" y="169" text-anchor="middle">Cooler, drier</text>
+        <rect x="120" y="140" width="190" height="48" rx="8" fill="var(--bg)" stroke="var(--volc)" stroke-width="2"/>
+        <text x="215" y="161" text-anchor="middle">Weathering slows until</text><text x="215" y="178" text-anchor="middle">it matches volcanoes</text>
+        <path d="M150 34 L166 34" stroke="var(--muted)" stroke-width="2" marker-end="url(#ah)"/>
+        <path d="M310 34 L326 34" stroke="var(--muted)" stroke-width="2" marker-end="url(#ah)"/>
+        <path d="M400 58 L400 136" stroke="var(--muted)" stroke-width="2" marker-end="url(#ah)"/>
+        <path d="M330 164 L314 164" stroke="var(--muted)" stroke-width="2" marker-end="url(#ah)"/>
+        <text x="215" y="110" text-anchor="middle" style="font-size:12px;fill:var(--muted)">new balance at lower CO₂</text>
+      </svg>
+      <p>On bare ground, rain runs off rock quickly and only the surface weathers. Plants change that. Roots split rock and hold soil in place. Roots, fungi and decaying leaves fill the soil with CO<sub>2</sub> and organic acids, which dissolve silicate minerals much faster than rain alone.</p>
+      <p>Weathering cannot stay high forever, though. Volcanoes add carbon at a steady rate, and over millions of years weathering has to remove it at the same rate. When plants make weathering easier, CO<sub>2</sub> falls and the planet cools until weathering slows back to match the volcanoes. <b>Plants did not change how much carbon is removed in the long run. They changed the CO<sub>2</sub> level needed to remove it.</b></p>
+      <p>Forests did a second thing. In the Carboniferous, swamp plants were buried before they could rot, making coal. Burying that carbon took more CO<sub>2</sub> out of the air and left extra oxygen behind. Both effects helped bring on the Late Paleozoic Ice Age, Earth's longest ice age with complex life on land.</p>
+    </section>
+    <section class="card">
+      <h2>Try this</h2>
+      <ol>
+        <li>Load <b>No land plants</b>. What CO<sub>2</sub> level and temperature does a bare-rock world settle at? This is the starting point for every other run.</li>
+        <li>Load <b>Devonian forests</b>. How far does CO<sub>2</sub> fall? When does the model first cross into ice-sheet climate? Compare that with the rock evidence of ice near the end of the Devonian.</li>
+        <li>Look at the flux panel and the balance check. During the greening, weathering rises only a little above the volcanic line, then comes back to 1×. If weathering ends up the same, how did plants cool the planet?</li>
+        <li>Pin <b>Devonian forests</b>, then load <b>Fast forest spread</b>. Does the spread speed change where CO<sub>2</sub> ends up, or only when it gets there? Why is the weathering bump bigger?</li>
+        <li>Load <b>Weak roots</b>. How much does the weathering boost matter? Scientists still argue whether the real boost was ×2 or ×10. What would you measure in a modern forest to find out?</li>
+        <li>Load <b>Forests + coal swamps</b>. Silicate weathering now drops <i>below</i> the volcanic line, yet CO<sub>2</sub> is lower. Where is the rest of the carbon going?</li>
+        <li>Load <b>Late Paleozoic Ice Age</b>. What ends the ice age in the model around 300 Ma? Set the Pangaea slider back to ×1 and see what happens.</li>
+        <li>Load <b>Mosses first</b>. A short ice age struck at about 445 Ma (Hirnantian). How large a moss boost does the model need to reach ice-sheet climate then? Does that seem realistic for plants with no roots?</li>
+      </ol>
+      <details>
+        <summary>Model details for instructors</summary>
+        <p class="small">One box holds the carbon in the ocean and atmosphere, as in the Weathering Thermostat lab. Time runs from 490 to 270 Ma in steps of 20,000 years (Runge–Kutta 4). The thermostat responds in a few hundred thousand years, so on this time scale CO<sub>2</sub> stays close to balance with the plant factor.</p>
+        <div class="eq">dC/dt = V − W − B
+pCO₂  = 280 ppm × (C / C₀)²       (simple ocean buffering)
+T     = 15 °C + S × log₂(pCO₂ / 280)
+W     = V₀ × f_plant × f_dry × e^(0.09·(T − 15)) × (pCO₂ / 280)^0.25
+f_plant = 0.25 × [m + max(0, F − m) × r_forest(t)]
+m       = 1 + (M − 1) × r_moss(t)       (470 → 450 Ma)
+B     = b × V₀ during 345–300 Ma (5 Myr ramps)
+f_dry = 1 → D after 300 Ma
+C₀ = 38,000 GtC,  V₀ ≈ 0.09 GtC/yr,  r(t) = smooth 0→1 ramp</div>
+        <p class="small">Teaching values: the bare-ground weathering factor of 0.25 (×4 forest boost) follows the GEOCARB models of Berner, which ramp it from 0.25 to about 1 between 380 and 350 Ma. The 17 °C ice-sheet line is a simple threshold, about 440 ppm at 3 °C sensitivity; real ice sheets also depend on where the continents sit (Gondwana lay over the South Pole). The model leaves out the Sun, which was about 3% fainter in the Paleozoic, mountain building, changing continents, and the ice–albedo feedback, so its absolute temperatures are a sketch. Rock-evidence bars are approximate: Hirnantian about 445–443 Ma, late Famennian about 365–359 Ma, and the main Late Paleozoic Ice Age about 335–290 Ma. Organic burial is kept simple here; oxygen is the subject of a separate burial and oxygen lab.</p>
+      </details>
+    </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  // ---------- model ----------
+  const P0 = 280, T0 = 15, C0 = 38000;   // ppm, °C, GtC
+  const V0 = 0.09;                        // GtC/yr
+  const KT = 0.09, BETA = 0.25;
+  const BARE = 0.25;                      // bare-ground weathering factor (GEOCARB)
+  const T_ICE = 17;                       // teaching threshold for ice sheets
+  const AGE0 = 490, AGE1 = 270, DT = 0.02; // Ma, Ma, Myr per step
+
+  const ss = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+  const ramp = (age, from, to) => ss((from - age) / (from - to));   // 0 before `from`, 1 after `to`
+  const pFromC = C => P0 * Math.pow(C / C0, 2);
+  const cFromP = p => C0 * Math.sqrt(p / P0);
+  const tempOf = (p, S) => T0 + S * Math.log2(p / P0);
+  const push = (p, S) => Math.exp(KT * (tempOf(p, S) - T0)) * Math.pow(p / P0, BETA);   // climate push on weathering
+  const eqP = (ease, need, S) => P0 * Math.pow(Math.max(need, 0.01) / ease, 1 / (BETA + KT * S / Math.LN2));
+
+  function forcings(par) {
+    const plant = age => {
+      const m = 1 + (par.moss - 1) * ramp(age, 470, 450);
+      return BARE * (m + Math.max(0, par.boost - m) * ramp(age, par.start, par.start - par.dur));
+    };
+    const dry = age => 1 + (par.dry - 1) * ramp(age, 305, 295);
+    const coal = age => par.coal / 100 * ramp(age, 350, 340) * (1 - ramp(age, 305, 295));   // × V0
+    return { plant, dry, coal };
+  }
+
+  function run(par) {
+    const f = forcings(par), n = Math.round((AGE0 - AGE1) / DT), dtYr = DT * 1e6;
+    const S = par.S, V = par.volc;
+    const deriv = (C, age) => V0 * (V - f.plant(age) * f.dry(age) * push(pFromC(C), S) - f.coal(age));
+    const pPre = eqP(f.plant(AGE0) * f.dry(AGE0), V - f.coal(AGE0), S);
+    let C = cFromP(pPre);
+    const age = new Float64Array(n + 1), p = new Float64Array(n + 1), T = new Float64Array(n + 1),
+      W = new Float64Array(n + 1), B = new Float64Array(n + 1), F = new Float64Array(n + 1), Vv = new Float64Array(n + 1);
+    for (let i = 0; i <= n; i++) {
+      const a = AGE0 - i * DT, pi = pFromC(C), ease = f.plant(a) * f.dry(a);
+      age[i] = a; p[i] = pi; T[i] = tempOf(pi, S); F[i] = ease; W[i] = ease * push(pi, S); B[i] = f.coal(a); Vv[i] = V;
+      const k1 = deriv(C, a), k2 = deriv(C + 0.5 * dtYr * k1, a - DT / 2), k3 = deriv(C + 0.5 * dtYr * k2, a - DT / 2), k4 = deriv(C + dtYr * k3, a - DT);
+      C = Math.max(100, C + dtYr / 6 * (k1 + 2 * k2 + 2 * k3 + k4));
+    }
+    let iMin = 0, iTmin = 0, ice = 0, firstIce = null;
+    for (let i = 0; i <= n; i++) {
+      if (p[i] < p[iMin]) iMin = i;
+      if (T[i] < T[iTmin]) iTmin = i;
+      if (T[i] < T_ICE) { ice += DT; if (firstIce == null) firstIce = age[i]; }
+    }
+    // report when the run first gets (almost) as low as its minimum, not a flat-line rounding wobble
+    const pLow = p[iMin] * 1.01 + 0.5, tLow = T[iTmin] + 0.05;
+    iMin = p.findIndex(v => v <= pLow); iTmin = T.findIndex(v => v <= tLow);
+    // when the run first leaves its starting balance (end of the shaded baseline)
+    const base = par.moss > 1 ? Math.max(470, par.start) : par.start;
+    return { age, p, T, W, B, F, Vv, pPre, Tpre: tempOf(pPre, S), iMin, iTmin, ice, firstIce, base, n, S };
+  }
+
+  // ---------- controls ----------
+  const $ = id => document.getElementById(id);
+  const PRESETS = [
+    { name: "No land plants", boost: 1, start: 390, dur: 35, moss: 1, coal: 0, dry: 1, volc: 1, S: 3 },
+    { name: "Devonian forests", boost: 4, start: 390, dur: 35, moss: 1, coal: 0, dry: 1, volc: 1, S: 3 },
+    { name: "Fast forest spread", boost: 4, start: 390, dur: 5, moss: 1, coal: 0, dry: 1, volc: 1, S: 3 },
+    { name: "Weak roots", boost: 2, start: 390, dur: 35, moss: 1, coal: 0, dry: 1, volc: 1, S: 3 },
+    { name: "Forests + coal swamps", boost: 4, start: 390, dur: 35, moss: 1, coal: 25, dry: 1, volc: 1, S: 3 },
+    { name: "Late Paleozoic Ice Age", boost: 4, start: 390, dur: 35, moss: 1, coal: 25, dry: 0.7, volc: 1, S: 3 },
+    { name: "Mosses first", boost: 4, start: 390, dur: 35, moss: 2, coal: 0, dry: 1, volc: 1, S: 3 },
+  ];
+  const IDS = ["boost", "start", "dur", "moss", "coal", "dry", "volc", "sens"];
+  const presetBox = $("presets");
+  PRESETS.forEach((pr, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = pr.name; b.id = "preset" + i;
+    b.addEventListener("click", () => { applyPreset(pr); markPreset(i); update(); });
+    presetBox.appendChild(b);
+  });
+  function markPreset(i) { [...presetBox.children].forEach((b, j) => b.setAttribute("aria-pressed", String(i === j))); }
+  function applyPreset(pr) {
+    $("boost").value = pr.boost; $("start").value = pr.start; $("dur").value = pr.dur; $("moss").value = pr.moss;
+    $("coal").value = pr.coal; $("dry").value = pr.dry; $("volc").value = pr.volc; $("sens").value = pr.S;
+  }
+  const params = () => ({ boost: +$("boost").value, start: +$("start").value, dur: +$("dur").value, moss: +$("moss").value,
+    coal: +$("coal").value, dry: +$("dry").value, volc: +$("volc").value, S: +$("sens").value });
+
+  let pinned = null, current = null;
+  const fmtP = p => p >= 1000 ? (Math.round(p / 10) * 10).toLocaleString() : Math.round(p).toString();
+  const fmtT = T => (T >= 0 ? "" : "−") + Math.abs(T).toFixed(1);
+  const fmtA = a => Math.round(a) + " Ma";
+
+  function update(fromUser) {
+    if (fromUser) markPreset(-1);
+    const par = params();
+    $("boostOut").textContent = "×" + par.boost.toFixed(2).replace(/\.?0+$/, "");
+    $("startOut").textContent = par.start + " Ma";
+    $("durOut").textContent = par.dur + " Myr" + " (done by " + (par.start - par.dur) + " Ma)";
+    $("mossOut").textContent = par.moss === 1 ? "off" : "×" + par.moss.toFixed(1);
+    $("coalOut").textContent = par.coal === 0 ? "off" : par.coal + "%";
+    $("dryOut").textContent = par.dry === 1 ? "off" : "×" + par.dry.toFixed(2);
+    $("volcOut").textContent = par.volc.toFixed(2) + " × today";
+    $("sensOut").textContent = par.S.toFixed(1) + " °C";
+
+    const c = current = run(par);
+    $("preCO2").textContent = fmtP(c.pPre) + " ppm";
+    $("preSub").textContent = fmtT(c.Tpre) + " °C, before plants";
+    $("minCO2").textContent = fmtP(c.p[c.iMin]) + " ppm";
+    $("minSub").textContent = Math.abs(c.p[c.iMin] - c.pPre) < 1 ? "no change" : "at " + fmtA(c.age[c.iMin]);
+    $("minT").textContent = fmtT(c.T[c.iTmin]) + " °C";
+    $("minTSub").textContent = Math.abs(c.T[c.iTmin] - c.Tpre) < 0.05 ? "no change" : "at " + fmtA(c.age[c.iTmin]);
+    $("iceMyr").textContent = c.ice < 0.05 ? "none" : Math.round(c.ice) + " Myr";
+    $("iceSub").textContent = c.firstIce == null ? "stays above 17 °C" : "first at " + fmtA(c.firstIce);
+
+    // balance check: bare ground vs end of run
+    const e = c.n;
+    $("b1a").textContent = c.F[0].toFixed(2) + "×"; $("b1b").textContent = c.F[e].toFixed(2) + "×";
+    $("b2a").textContent = push(c.p[0], c.S).toFixed(2) + "×"; $("b2b").textContent = push(c.p[e], c.S).toFixed(2) + "×";
+    $("b3a").textContent = c.W[0].toFixed(2) + "×"; $("b3b").textContent = c.W[e].toFixed(2) + "×";
+    $("balEndHead").textContent = "End (" + AGE1 + " Ma)";
+    const ratio = c.F[e] / c.F[0];
+    $("balNote").innerHTML = Math.abs(ratio - 1) < 0.01
+      ? `Nothing changed how easily rock weathers, so CO<sub>2</sub> stays where it started.`
+      : `Rock weathers <b>${ratio.toFixed(1)}×</b> ${ratio > 1 ? "more" : "less"} easily by the end, so the climate push it needs is ${ratio > 1 ? "smaller" : "larger"}. CO<sub>2</sub> settles at ${fmtP(c.p[e])} ppm instead of ${fmtP(c.p[0])} ppm, and weathering still matches the ${par.volc.toFixed(2)}× volcanic input${c.B[e] > 0 ? " minus coal burial" : ""}.`;
+    drawAll();
+  }
+
+  IDS.forEach(id => $(id).addEventListener("input", () => update(true)));
+  const showGhost = on => document.querySelectorAll(".ghostkey").forEach(e => e.hidden = !on);
+  $("pin").addEventListener("click", () => { pinned = current; $("unpin").hidden = false; showGhost(true); drawAll(); });
+  $("unpin").addEventListener("click", () => { pinned = null; $("unpin").hidden = true; showGhost(false); drawAll(); });
+
+  // ---------- charts ----------
+  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  function niceTicks(lo, hi, count) {
+    const span = hi - lo || 1, raw = span / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map(s => s * mag).find(s => span / s <= count) || 10 * mag;
+    const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10));
+    return out;
+  }
+  // Fixed axes that only step up when the data outgrow them.
+  const ladder = (v, steps) => steps.find(s => v <= s) || Math.ceil(v / steps[steps.length - 1]) * steps[steps.length - 1];
+  const RANGES = {
+    F: (lo, hi) => [0, ladder(hi * 1.02, [1.25, 2, 3, 4, 6, 8])],
+    co2: (lo, hi) => [0, ladder(hi * 1.05, [1000, 2000, 3000, 5000, 8000, 12000])],
+    temp: (lo, hi) => [Math.min(10, Math.floor((lo - 0.5) / 5) * 5), Math.max(30, Math.ceil((hi + 0.5) / 5) * 5)],
+    flux: (lo, hi) => [0, ladder(hi * 1.05, [1.5, 2, 3, 4])],
+  };
+  const PERIODS = [
+    ["Cambrian", "Ꞓ", 538.8, 485.4, "#7FA056"], ["Ordovician", "O", 485.4, 443.8, "#009270"], ["Silurian", "S", 443.8, 419.2, "#B3E1B6"],
+    ["Devonian", "D", 419.2, 358.9, "#CB8C37"], ["Carboniferous", "C", 358.9, 298.9, "#67A599"], ["Permian", "P", 298.9, 251.9, "#F04028"],
+  ];
+  const MILES = [470, 430, 407, 385, 360, 310];
+  const ICE = [[445, 443], [365, 359], [335, 290]];
+  const GEOM = { L: 52, R: 12, Tp: 10, B: 26 };
+  const X = (a, pw) => GEOM.L + pw * (AGE0 - a) / (AGE0 - AGE1);
+
+  function setup(canvas) {
+    const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w) return null;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    return { g, w, h, pw: w - GEOM.L - GEOM.R };
+  }
+
+  function timeline() {
+    const s = setup($("cTL")); if (!s) return;
+    const { g, pw } = s, y0 = 4, hb = 24;
+    g.save(); g.beginPath(); g.rect(GEOM.L, 0, pw, 60); g.clip();
+    g.font = `500 12px ${css("--font-body")}`; g.textBaseline = "middle"; g.textAlign = "center";
+    PERIODS.forEach(([name, ab, a0, a1, col]) => {
+      const x0 = X(Math.min(a0, AGE0), pw), x1 = X(Math.max(a1, AGE1), pw);
+      if (x1 <= x0) return;
+      g.fillStyle = col; g.fillRect(x0, y0, x1 - x0, hb);
+      g.strokeStyle = css("--panel"); g.lineWidth = 1; g.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, hb - 1);
+      g.fillStyle = "#1d2420";
+      const label = g.measureText(name).width + 8 < x1 - x0 ? name : (g.measureText(ab).width + 4 < x1 - x0 ? ab : "");
+      g.fillText(label, (x0 + x1) / 2, y0 + hb / 2 + 1);
+    });
+    g.restore();
+    MILES.forEach((a, i) => {
+      const x = X(a, pw), y = y0 + hb + 14;
+      g.strokeStyle = css("--plant"); g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y0 + hb); g.lineTo(x, y - 7); g.stroke();
+      g.fillStyle = css("--plant"); g.beginPath(); g.arc(x, y, 7.5, 0, 7); g.fill();
+      g.fillStyle = css("--panel"); g.font = `500 10px ${css("--font-data")}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(i + 1), x, y + 0.5);
+    });
+    g.fillStyle = css("--muted"); g.font = `11px ${css("--font-data")}`; g.textAlign = "right"; g.textBaseline = "middle";
+    g.fillText("period", GEOM.L - 6, y0 + hb / 2); g.fillText("plants", GEOM.L - 6, y0 + hb + 14);
+  }
+
+  function chart(canvas, { series, hline, hlineColor, unitFmt, range, base, iceBelow, iceEvidence }) {
+    const s = setup(canvas); if (!s) return;
+    const { g, h, pw } = s, { L, Tp, B } = GEOM, ph = h - Tp - B;
+    let lo = Infinity, hi = -Infinity;
+    series.forEach(sr => { for (let i = 0; i < sr.y.length; i++) { lo = Math.min(lo, sr.y[i]); hi = Math.max(hi, sr.y[i]); } });
+    if (hline != null) { lo = Math.min(lo, hline); hi = Math.max(hi, hline); }
+    [lo, hi] = range(lo, hi);
+    const Y = v => Tp + ph * (1 - (v - lo) / (hi - lo)), Xa = a => X(a, pw);
+    g.font = `11px ${css("--font-data")}`; g.textBaseline = "middle";
+    g.strokeStyle = css("--grid"); g.fillStyle = css("--muted"); g.lineWidth = 1; g.textAlign = "right";
+    niceTicks(lo, hi, 4).forEach(v => { const y = Math.round(Y(v)) + 0.5; g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke(); g.fillText(unitFmt(v), L - 6, y); });
+    g.textBaseline = "top";
+    const ticks = []; for (let a = 480; a >= AGE1; a -= 20) ticks.push(a);
+    const every = pw < 420 ? 2 : 1;
+    ticks.forEach((a, i) => { if (i % every) return; const last = i === ticks.length - 1 || (every === 2 && i >= ticks.length - 2); g.textAlign = "center"; g.fillText(a + (last ? " Ma" : ""), Xa(a), Tp + ph + 8); });
+    g.strokeStyle = css("--line"); g.beginPath(); g.moveTo(L, Tp + ph + 0.5); g.lineTo(L + pw, Tp + ph + 0.5); g.stroke();
+    g.save(); g.beginPath(); g.rect(L, Tp, pw, ph); g.clip();
+    // period boundaries
+    g.strokeStyle = css("--line"); g.setLineDash([2, 3]);
+    PERIODS.forEach(([, , a0]) => { if (a0 < AGE0 && a0 > AGE1) { const x = Math.round(Xa(a0)) + 0.5; g.beginPath(); g.moveTo(x, Tp); g.lineTo(x, Tp + ph); g.stroke(); } });
+    g.setLineDash([]);
+    // steady baseline before plants change anything
+    g.fillStyle = css("--grid"); g.globalAlpha = 0.6; g.fillRect(L, Tp, Xa(base) - L, ph); g.globalAlpha = 1;
+    g.strokeStyle = css("--accent"); g.lineWidth = 1.5; g.beginPath(); g.moveTo(Math.round(Xa(base)) + 0.5, Tp); g.lineTo(Math.round(Xa(base)) + 0.5, Tp + ph); g.stroke();
+    const main = series[series.length - 1];
+    if (iceBelow != null) {
+      g.fillStyle = css("--ice"); g.globalAlpha = 0.13;
+      let x0 = null;
+      for (let i = 0; i <= main.y.length; i++) {
+        const cold = i < main.y.length && main.y[i] < iceBelow;
+        if (cold && x0 == null) x0 = Xa(main.t[i]);
+        if (!cold && x0 != null) { g.fillRect(x0, Tp, Xa(main.t[i - 1]) - x0, ph); x0 = null; }
+      }
+      g.globalAlpha = 1;
+    }
+    if (iceEvidence) {
+      g.fillStyle = css("--ice"); g.globalAlpha = 0.45;
+      ICE.forEach(([a0, a1]) => { const x0 = Xa(a0), x1 = Xa(a1); g.fillRect(x0, Tp, Math.max(3, x1 - x0), 9); });
+      g.globalAlpha = 1;
+    }
+    if (hline != null) { g.setLineDash([5, 4]); g.strokeStyle = css(hlineColor || "--accent"); g.lineWidth = 1.5; g.beginPath(); g.moveTo(L, Y(hline)); g.lineTo(L + pw, Y(hline)); g.stroke(); g.setLineDash([]); }
+    series.forEach(sr => {
+      g.strokeStyle = css(sr.color); g.lineWidth = sr.width || 2.5; g.setLineDash(sr.dash ? [6, 4] : []);
+      g.beginPath();
+      const step = Math.max(1, Math.floor(sr.y.length / (pw * 2)));
+      for (let i = 0; i < sr.y.length; i += step) { const x = Xa(sr.t[i]), y = Y(sr.y[i]); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+      const k = sr.y.length - 1; g.lineTo(Xa(sr.t[k]), Y(sr.y[k]));
+      g.stroke();
+    });
+    g.setLineDash([]);
+    const k = main.y.length - 1;
+    g.fillStyle = css(main.color); g.beginPath(); g.arc(Xa(main.t[k]), Y(main.y[k]), 3.5, 0, 7); g.fill();
+    g.restore();
+  }
+
+  function drawAll() {
+    if (!current) return;
+    timeline();
+    const c = current, gh = pinned;
+    const gs = key => gh ? [{ t: gh.age, y: gh[key], color: "--ghost", dash: true, width: 2 }] : [];
+    const xfmt = v => (v < 10 ? v.toFixed(v % 1 ? 2 : 0).replace(/(\.\d)0$/, "$1") : v.toFixed(0)) + "×";
+    chart($("cF"), { series: [...gs("F"), { t: c.age, y: c.F, color: "--plant" }], unitFmt: xfmt, range: RANGES.F, base: c.base });
+    chart($("cCO2"), { series: [...gs("p"), { t: c.age, y: c.p, color: "--co2" }], hline: c.pPre, unitFmt: fmtP, range: RANGES.co2, base: c.base });
+    chart($("cT"), { series: [...gs("T"), { t: c.age, y: c.T, color: "--temp" }], hline: T_ICE, hlineColor: "--ice", unitFmt: fmtT, range: RANGES.temp, base: c.base, iceBelow: T_ICE, iceEvidence: true });
+    chart($("cX"), { series: [{ t: c.age, y: c.B, color: "--burial" }, { t: c.age, y: c.W, color: "--weath" }, { t: c.age, y: c.Vv, color: "--volc" }], unitFmt: xfmt, range: RANGES.flux, base: c.base });
+  }
+
+  let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(drawAll, 80); });
+  try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAll); } catch (e) {}
+  new MutationObserver(drawAll).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+  window.__lab = { run, PRESETS, params };
+  applyPreset(PRESETS[1]); markPreset(1); update(false);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawAll);
+})();
+</script>

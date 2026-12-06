@@ -1,0 +1,730 @@
+<title>Continents and Sunlight</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: same lab-bench as the Weathering Thermostat. Controls on the left; an editable equal-area map and latitude/time plots on the right; one column on phones. */
+:root {
+  --bg: #eef2f3;
+  --panel: #ffffff;
+  --ink: #17222a;
+  --muted: #566670;
+  --line: #d3dce0;
+  --grid: #e5ebee;
+  --accent: #1f6f8b;     /* deep ocean: heat transport, controls */
+  --sun: #c98d0c;        /* absorbed sunlight */
+  --olr: #7a5cc0;        /* outgoing infrared heat */
+  --temp: #c2452d;       /* temperature, warm branch */
+  --cold: #3f7fc0;       /* ice cover, frozen branch */
+  --ocean: #2f6d97;
+  --land: #b38b55;
+  --ice: #f3f7fa;
+  --event: #a23b3b;
+  --ghost: #98a3a8;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12181b; --panel: #1a2226; --ink: #e4ebee; --muted: #98a7ae; --line: #2f3c42; --grid: #242e33;
+  --accent: #5fb4d3; --sun: #f0bf45; --olr: #ad95f0; --temp: #f0805f; --cold: #7fb2ec;
+  --ocean: #24516f; --land: #9c7a4a; --ice: #e8eef2; --event: #e57a7a; --ghost: #66727a; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #12181b; --panel: #1a2226; --ink: #e4ebee; --muted: #98a7ae; --line: #2f3c42; --grid: #242e33;
+  --accent: #5fb4d3; --sun: #f0bf45; --olr: #ad95f0; --temp: #f0805f; --cold: #7fb2ec;
+  --ocean: #24516f; --land: #9c7a4a; --ice: #e8eef2; --event: #e57a7a; --ghost: #66727a; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1200px; margin: 0 auto; padding-block: 24px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header h1 { font-family: var(--font-display); font-size: 2rem; margin: 0 0 4px; letter-spacing: -0.01em; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); max-width: 70ch; }
+.eyebrow { font-family: var(--font-data); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-bottom: 6px; }
+
+.grid { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 20px; margin-top: 20px; align-items: start; }
+@media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.controls { display: flex; flex-direction: column; gap: 18px; }
+h2 { font-family: var(--font-display); font-size: 1.05rem; margin: 0 0 8px; }
+h3 { font-family: var(--font-display); font-size: 0.95rem; margin: 0; }
+
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.presets button, .btn, .seg button { font: inherit; font-size: 0.85rem; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); cursor: pointer; }
+.presets button:hover, .btn:hover, .seg button:hover { border-color: var(--accent); }
+.presets button[aria-pressed="true"], .seg button[aria-pressed="true"] { background: var(--accent); color: var(--panel); border-color: var(--accent); }
+.presets .grp { width: 100%; font-family: var(--font-data); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-top: 4px; }
+button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.ctl { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
+.ctl label, .ctl .lbl { font-weight: 500; font-size: 0.9rem; }
+.ctl output { font-family: var(--font-data); font-size: 0.85rem; font-variant-numeric: tabular-nums; text-align: right; }
+.ctl input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+.ctl .hint { grid-column: 1 / -1; font-size: 0.78rem; color: var(--muted); }
+.ctl .seg { grid-column: 1 / -1; }
+.seg { display: flex; gap: 0; }
+.seg button { border-radius: 0; flex: 1; white-space: nowrap; }
+.seg button:first-child { border-radius: 6px 0 0 6px; }
+.seg button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.changed { color: var(--event); }
+.gates { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 3px; margin-top: 2px; }
+.gate { display: flex; justify-content: space-between; gap: 8px; font-size: 0.85rem; }
+.gate b { font-family: var(--font-data); font-weight: 500; font-size: 0.82rem; text-align: right; }
+.stack { display: flex; flex-direction: column; gap: 14px; }
+
+.readouts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 560px) { .readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ro { border-left: 3px solid var(--line); padding: 2px 0 2px 10px; min-width: 0; }
+.ro .k { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.ro .v { font-family: var(--font-data); font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.ro .s { font-size: 0.78rem; color: var(--muted); }
+.ro.t { border-color: var(--temp); } .ro.i { border-color: var(--cold); } .ro.a { border-color: var(--sun); } .ro.h { border-color: var(--accent); }
+.pill { display: inline-block; font-family: var(--font-data); font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.pill.snow { color: var(--cold); } .pill.warm { color: var(--temp); } .pill.caps { color: var(--accent); }
+.status { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; font-size: 0.85rem; color: var(--muted); }
+
+.charts { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 1100px) { .pair { grid-template-columns: 1fr; } }
+.chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.78rem; color: var(--muted); }
+.legend i { display: inline-block; width: 16px; height: 0; border-top: 2.5px solid; vertical-align: middle; margin-right: 5px; }
+.legend i.dash { border-top-style: dashed; }
+.legend b { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 5px; }
+canvas { display: block; width: 100%; height: 200px; }
+canvas.map { height: auto; aspect-ratio: 2 / 1; cursor: crosshair; touch-action: none; border-radius: 6px; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.toolbar select { font: inherit; font-size: 0.85rem; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.toolbar .note { font-size: 0.78rem; color: var(--muted); }
+.cap { font-size: 0.8rem; color: var(--muted); margin: 6px 0 0; max-width: 75ch; }
+.cap b { color: var(--ink); font-weight: 600; }
+
+.explain { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; margin-top: 20px; }
+@media (max-width: 860px) { .explain { grid-template-columns: 1fr; } }
+.explain p, .explain li { max-width: 68ch; }
+.explain ol, .explain ul { padding-left: 1.2em; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+summary { cursor: pointer; font-weight: 600; font-family: var(--font-display); }
+.eq { font-family: var(--font-data); font-size: 0.82rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; overflow-x: auto; white-space: pre; }
+.small { font-size: 0.82rem; color: var(--muted); }
+table.vals { border-collapse: collapse; font-size: 0.82rem; width: 100%; }
+table.vals td { border-top: 1px solid var(--line); padding: 4px 6px 4px 0; vertical-align: top; }
+table.vals td:last-child { font-family: var(--font-data); white-space: nowrap; text-align: right; }
+.tablewrap { overflow-x: auto; }
+a { color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Earth History lab · energy balance model</div>
+    <h1>Continents and Sunlight</h1>
+    <p>Sunlight is strongest near the equator, and the poles lose more heat than they get. Winds and ocean currents carry the extra heat poleward. Where the continents sit decides how much sunlight gets reflected, and ocean gateways decide where heat can flow. Move the continents, change CO<sub>2</sub>, and open or close gateways to see when ice spreads, and when it runs away into a Snowball Earth.</p>
+  </header>
+
+  <div class="grid">
+    <aside class="card controls" aria-label="Model controls">
+      <div>
+        <h2>Scenarios</h2>
+        <div class="presets" id="presets"></div>
+      </div>
+
+      <div class="stack">
+        <div>
+          <h2>After the event</h2>
+          <p class="small" style="margin:0">Every run starts balanced (shaded part of the time plots). At the red line these settings take effect. Values in red have changed from the start.</p>
+        </div>
+        <div class="ctl">
+          <label for="co2">CO<sub>2</sub> in the air</label><output id="co2Out"></output>
+          <input type="range" id="co2" min="0" max="1000" step="1">
+          <span class="hint">Today's pre-industrial air had 280 ppm. A frozen Snowball Earth stops weathering, so volcanic CO<sub>2</sub> may have built up to 100,000 ppm or more.</span>
+        </div>
+        <div class="ctl">
+          <label for="sol">Brightness of the Sun</label><output id="solOut"></output>
+          <input type="range" id="sol" min="0.88" max="1.04" step="0.005">
+          <span class="hint">The young Sun was fainter: about 94% of today at 700 Ma, about 97% at 300 Ma.</span>
+        </div>
+        <div class="ctl">
+          <span class="lbl">Ocean gateways</span><output></output>
+          <div class="gates" id="gateList"></div>
+          <span class="hint">Click the circles on the map to open or close a gateway. When both southern gateways are open, a current circles Antarctica and blocks warm water: less heat crosses 50–70°S. Closing Panama sends Atlantic water north into a stronger Gulf Stream: more heat crosses 20–65°N.</span>
+        </div>
+        <div class="ctl">
+          <label for="trans">Heat carried by winds and currents</label><output id="transOut"></output>
+          <input type="range" id="trans" min="0.2" max="2" step="0.05">
+          <span class="hint">Everything that moves heat from the equator to the poles, compared with today.</span>
+        </div>
+        <div class="ctl">
+          <label for="iceA">Ice brightness (albedo)</label><output id="iceAOut"></output>
+          <input type="range" id="iceA" min="0.4" max="0.7" step="0.01">
+          <span class="hint">Fraction of sunlight that ice and snow reflect. Clean ice ≈ 0.62. Volcanic dust and ash collecting on a long-frozen planet darken it.</span>
+        </div>
+      </div>
+
+      <div class="stack">
+        <h2>Run</h2>
+        <div class="toolbar">
+          <label for="runLen" class="small">Years after the event</label>
+          <select id="runLen"><option value="100">100</option><option value="300" selected>300</option><option value="1000">1,000</option></select>
+        </div>
+        <div class="toolbar">
+          <button class="btn" type="button" id="startHere">Start next run from here</button>
+          <button class="btn" type="button" id="pin">Pin this run</button>
+          <button class="btn" type="button" id="unpin" hidden>Unpin</button>
+        </div>
+        <p class="small" style="margin:0" id="startNote"></p>
+      </div>
+    </aside>
+
+    <section class="charts" aria-label="Model results">
+      <div class="card">
+        <div class="readouts">
+          <div class="ro t"><div class="k">Global temp.</div><div class="v" id="gT"></div><div class="s" id="gTs"></div></div>
+          <div class="ro i"><div class="k">Ice cover</div><div class="v" id="iceC"></div><div class="s" id="iceCs"></div></div>
+          <div class="ro a"><div class="k">Sunlight reflected</div><div class="v" id="alb"></div><div class="s">planetary albedo</div></div>
+          <div class="ro h"><div class="k">Poles N / S</div><div class="v" id="dT"></div><div class="s" id="dTs"></div></div>
+        </div>
+        <div class="status"><span class="pill" id="pill"></span><span id="statusText"></span></div>
+      </div>
+
+      <div class="card">
+        <div class="chart-head"><h3>The planet at the end of the run</h3>
+          <div class="toolbar"><label for="geo" class="small">Continents</label><select id="geo"></select>
+            <div class="seg" role="group" aria-label="Drawing tool"><button type="button" id="brushLand" aria-pressed="true">Draw land</button><button type="button" id="brushSea" aria-pressed="false">Draw ocean</button></div></div></div>
+        <canvas class="map" id="map" tabindex="0" role="img" aria-label="World map of land, ocean and ice. Click a gateway circle to open or close it; drag to draw land or ocean."></canvas>
+        <div class="chart-head" style="margin-top:6px">
+          <div class="legend"><span><b style="background:var(--land)"></b>land</span><span><b style="background:var(--ocean)"></b>ocean</span><span><b style="background:var(--ice);border:1px solid var(--line)"></b>ice</span><span><i class="dash" style="border-color:var(--event)"></i>ice edge at start</span><span><b style="background:var(--ocean);border:2px solid #fff;border-radius:50%;outline:1px solid var(--muted)"></b>gateway (click)</span></div>
+          <span class="small" id="landStats"></span>
+        </div>
+        <p class="cap"><b>Click a gateway circle</b> to open or close it after the event. <b>Drag on the map</b> to draw land or ocean; that changes the whole run, so the start re-balances. The map shows the end of the run. The climate model uses how much land each 2° band of latitude has, so moving land east or west changes nothing, but moving it north or south does. Past maps are sketches made by sliding today's continent shapes to roughly where the landmasses were; before about 250 Ma the real continents had different shapes.</p>
+      </div>
+
+      <div class="pair">
+        <div class="card">
+          <div class="chart-head"><h3>Temperature by latitude (°C)</h3>
+            <div class="legend"><span><i style="border-color:var(--temp)"></i>end</span><span><i class="dash" style="border-color:var(--muted)"></i>start</span><span class="ghostkey" hidden><i class="dash" style="border-color:var(--ghost)"></i>pinned</span><span><i class="dash" style="border-color:var(--cold)"></i>ice forms</span></div></div>
+          <canvas id="cLat" role="img" aria-label="Temperature by latitude"></canvas>
+        </div>
+        <div class="card">
+          <div class="chart-head"><h3>Energy in and out (W/m²)</h3>
+            <div class="legend"><span><i style="border-color:var(--sun)"></i>sunlight absorbed</span><span><i style="border-color:var(--olr)"></i>heat radiated to space</span></div></div>
+          <canvas id="cEn" role="img" aria-label="Absorbed sunlight and outgoing heat by latitude"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="chart-head"><h3>Heat carried toward the poles (petawatts)</h3>
+          <div class="legend"><span><i style="border-color:var(--accent)"></i>end</span><span><i class="dash" style="border-color:var(--muted)"></i>start</span><span class="ghostkey" hidden><i class="dash" style="border-color:var(--ghost)"></i>pinned</span></div></div>
+        <canvas id="cH" role="img" aria-label="Poleward heat transport by latitude" style="height:170px"></canvas>
+        <p class="cap">Above zero, heat moves north; below zero, south. Where the sunlight line sits above the radiated-heat line, that latitude has extra energy to export. 1 petawatt = 10<sup>15</sup> W, about 50 times all human energy use.</p>
+      </div>
+
+      <div class="pair">
+        <div class="card">
+          <div class="chart-head"><h3>Global temperature (°C)</h3>
+            <div class="legend"><span><i style="border-color:var(--temp)"></i>this run</span><span class="ghostkey" hidden><i class="dash" style="border-color:var(--ghost)"></i>pinned</span><span><i class="dash" style="border-color:var(--accent)"></i>balance point</span></div></div>
+          <canvas id="cT" role="img" aria-label="Global temperature over time"></canvas>
+        </div>
+        <div class="card">
+          <div class="chart-head"><h3>Ice cover (% of Earth's surface)</h3>
+            <div class="legend"><span><i style="border-color:var(--cold)"></i>this run</span><span class="ghostkey" hidden><i class="dash" style="border-color:var(--ghost)"></i>pinned</span></div></div>
+          <canvas id="cI" role="img" aria-label="Ice cover over time"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="chart-head"><h3>Two possible climates: ice and CO₂</h3>
+          <div class="legend"><span><i style="border-color:var(--temp)"></i>start warm, lower CO₂</span><span><i style="border-color:var(--cold)"></i>start frozen, raise CO₂</span><span class="ghostkey" hidden><i class="dash" style="border-color:var(--ghost)"></i>pinned</span></div></div>
+        <canvas id="cHy" role="img" aria-label="Global temperature in balance versus CO2, for a warm start and a frozen start" style="height:230px"></canvas>
+        <p class="cap" id="hyCap"></p>
+      </div>
+    </section>
+  </div>
+
+  <div class="explain">
+    <div class="card">
+      <h2>How the model works</h2>
+      <ol>
+        <li>The planet is cut into 90 bands of latitude, each 2° wide. Each band gets sunlight, which is strongest at the equator.</li>
+        <li>Each band reflects part of that sunlight. Ocean is darkest, land is brighter, and ice and snow are brightest. A band freezes over when its average temperature drops below −10 °C.</li>
+        <li>Each band radiates heat to space; warmer bands radiate more. CO<sub>2</sub> traps some of that heat.</li>
+        <li>Winds and ocean currents carry heat from warmer bands to colder ones. Ocean gateways on the map turn that flow up or down at certain latitudes.</li>
+        <li><b>The ice–albedo feedback:</b> cooler → more ice → more sunlight reflected → cooler. Ice at the poles is a small effect because polar sunlight is weak. Once ice reaches about 30° latitude, each step closer to the equator covers more area and more sunlight, and the ice can run all the way to the equator.</li>
+        <li>Land at low latitudes reflects sunlight right where it is strongest, so a tropical supercontinent makes a cooler planet that is closer to that tipping point.</li>
+      </ol>
+      <details>
+        <summary>Show the equations</summary>
+        <p class="small">For each latitude band, with x = sin(latitude) and T in °C:</p>
+        <div class="eq">C dT/dt = Q·s(x)·(1 − α) − (A + B·T − F) + transport
+
+Q = 340 W/m² × Sun brightness
+s(x) = 1 − 0.482·P₂(x),  P₂(x) = (3x² − 1)/2
+α = land/ocean albedo + 0.078·P₂(x), blended to ice albedo below −10 °C
+F = 5.35 · ln(CO₂ / 280)  W/m²
+transport = d/dx [ D·g(x)·(1 − x²) dT/dx ],  D = 0.5 W m⁻² K⁻¹
+g(x) = heat-transport setting × gateway factors</div>
+        <p class="small">This is the classic Budyko–Sellers–North energy balance model, solved with one implicit time step per quarter year.</p>
+        <div class="tablewrap"><table class="vals">
+          <tr><td>OLR constants A, B</td><td>210 W/m², 1.9 W m⁻² K⁻¹</td></tr>
+          <tr><td>Albedo of ocean / land (no ice)</td><td>0.27 / 0.34</td></tr>
+          <tr><td>Ice forms below</td><td>−10 °C</td></tr>
+          <tr><td>Heat capacity, ocean / land</td><td>10 / 1 W yr m⁻² K⁻¹</td></tr>
+          <tr><td>Current around Antarctica (an all-ocean latitude between 44 and 66°S, with land at the pole)</td><td>× 0.8 at 50–70°S</td></tr>
+          <tr><td>Panama seaway closed</td><td>× 1.12 at 20–65°N</td></tr>
+        </table></div>
+      </details>
+      <details>
+        <summary>What the model leaves out</summary>
+        <ul class="small">
+          <li>These are teaching values, tuned so modern Earth comes out near 15 °C with ice edges near 65° latitude. Real numbers for snowball thresholds and gateway effects are still debated.</li>
+          <li>There are no seasons, clouds, water vapor changes, rain or snow. Ice here forms from cold alone, so the model can't show moisture effects like the "Panama paradox".</li>
+          <li>The model has only a surface ocean layer, so it settles in decades to centuries. Real ice sheets and the deep ocean take thousands of years.</li>
+          <li>CO<sub>2</sub> stays where you set it. In reality the weathering thermostat moves it over millions of years; see the <a href="https://claude.ai/artifact/1ZRndwJrvyJbKoU3KymcyD" target="_blank" rel="noopener">Weathering Thermostat</a> lab. Low-latitude continents also weather faster, which pulls CO<sub>2</sub> down and pushes toward a snowball.</li>
+          <li>The simple CO<sub>2</sub> formula underestimates warming at very high CO<sub>2</sub>, which makes the snowball harder to escape here than in some models.</li>
+        </ul>
+      </details>
+    </div>
+    <div class="card">
+      <h2>Try this</h2>
+      <ol>
+        <li>Pick <b>Modern Earth</b>. Where on the energy plot does sunlight absorbed beat heat radiated? At what latitude does the most heat cross toward each pole?</li>
+        <li>Pick <b>Low-latitude continents freeze</b>, then <b>Same CO₂ drop, polar continent</b>. Same Sun, same CO₂. Why does one freeze solid and the other not? Look at where the land is.</li>
+        <li>Load the Snowball run, then press <b>Start next run from here</b> and raise CO₂ back to 900 ppm. Does the ice melt? Use the "two possible climates" plot to explain why going back is so hard.</li>
+        <li>Compare <b>Escape: CO₂ only</b> with <b>Escape: CO₂ + dusty ice</b>. What does the dust change? Why might the world right after a snowball be very hot? (Cap carbonates sit right on top of Cryogenian glacial deposits.)</li>
+        <li>Pick <b>Open Southern Ocean gateways</b>. How much does Antarctica cool? Now click Tasman closed again so only Drake is open. Does the current still circle Antarctica? Then try <b>Gateways open + CO₂ falls</b>, and also try dropping CO₂ with the gateways closed. Which matters more for Antarctic ice at 34 Ma?</li>
+        <li>Pick <b>Close the Panama seaway</b>. Does the Arctic warm or cool? Northern ice sheets began growing about 2.7 Ma. Some scientists think the stronger Gulf Stream brought <i>moisture</i> for snow. Why can't this model test that idea?</li>
+        <li>Set heat transport to 0.2× today. What happens to the equator and the poles? Is the planet as a whole warmer or colder? Why?</li>
+        <li>On today's map, draw a land bridge from South America to Antarctica, or erase Panama. Then draw your own supercontinent. Can you find a layout that freezes at 400 ppm with today's Sun?</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<script>
+const GEO_DATA = {"modern":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADI/wMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADA/P8/IMz//z8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAED+//+H//////9/AAAAAAAAAABwAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAPD//3/+//////8fAAAAABEAAHg7CwAAAD8AAAAAAAAAAAAAAAAAAAAAAAAAGPD//wv4//////8DAACA9z4AAAAAAAAAAP0EAAAAAAAAAAAAAAAAAAAAAAAA4Iz///H//////38AAAAA/wMAAAAAAAAAAAAfAAAAAAAAAAAAAAAAAAAAAOA4QDDwP8D///////8BAAAAOBwAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAPzHQPv/P4D//////38AAAAAEAAAAAAA+gEAABD/DwAAAAAAAAAAAAAAAAAAAKD/yzP/DwAA/v////8DAAAAAAAAAADgDwAA4P//PwAA4N8AAAAAAAAAAAAAAA8cACD/DgAA+P////8AAAAAAAAAAAD4AAAA/P//HwAAAAAAAAAAAAAAAAAAAP8ChOf5fwAA8P///38AAAAAAAAAAAAcAATg/////wMPAAYAAAAAAAAAAAAAgN9/hye8twEA8P///z8AAAAAAAAAAAAPAJ7s//////8fgO8BAAAAAwCAAAAAAOf/D3b8/x8A4P///z8AAAAAAAAAAAAPgP////////8/3/8HAACAAAD4/wAAAMD/P/j4/38A4P///zcAAAAAAPwHAAAYgN//////////////DwAAAAD+//9x/5//f+7Bg/8B4P7//w8AAAAA4P8/ACAAn9///////////////59/A8D///////97Bs7Pg/wBAP7//wMAAAAA/P//B4P7/9//////////////////HwD////////////vg/EfwP//BwAAAAAA+P//H/P//9///////////////////8P8////////////A/w/gP//AyAQAAAA/v//X////////////////////////eH////////////fgP8ZgP8/AOA/AAAA/uN/8P//////////////////////QMD7///////////vw/0HAP8PAMA/AACA//H//v////////////////////9/AAT8///////////jBPAHAP4HAAADAADw//z///////////////////////9/AID//////////38Aw4UDAPwDAAAAAAD8P/7///////////////////////9fAMD//////////z8AwA8AAPgDAAAAAAD+H/7/////////////////////cf8DAKD///3//////z8AwH8AAMABAAAAAAD+P/z/////////////////////wH8AAAD8N4D+/////x8AwH8MAAAAAAAAAAD+f/D///////////////////9/cAAAAADACwD0/////38AwP8fAAAAAAAAgACcH/D//////////////////wMAOAAAAADABADw//////8AgP8/AAAAAAAAwAMAX/T//////////////////wAAfgAAAAAwAACg//////8PgP9/AAAAAAAAwANwHv7/////////////////PwAAfwAAAAAOAADA////////wP//AAAAAAAAgAPwA/7/////////////////HwCAPwAAAAABAAAA/P//////8///AwAAAAAAfAfg8f//////////////////HwAAPwAAAAAAAACA/P//////4///DwAAAAAAPA/8/////////////////////wUADwAAAAAAAAAA8f//////4///DwAAAAAAPD///////////////////////wcABwAAAAAAAAAA8P//////7///DwAAAAAAhJ///////////////////////w0AAwAAAAAAAAAA8P//////////CQAAAAAAAOf//////////////////////w2AAAAAAAAAAAAA4P////////8xLAAAAAAAAPj//////////////////////w0AAAAAAAAAAAAAgP7///////8PPgAAAAAAAP///////////////////////wQAAAAAAAAAAAAAAP////////8HXgAAAAAAAP7/////////////////////fwQAAAAAAAAAAAAAAP////////+PAAAAAAAAAPz//////T/+////////////PwQAAAAAAAAAAAAAAP//////////AAAAAAAAAPj////j/g//////////////HwAAAAAAAAAAAAAAAP////////8dAAAAAAAAAPj/+f8B/If/////////////DwQAAAAAAAAAAAAAAP///////z8EAAAAAAAA+P/H8/8A8I//////////////Bx4AAAAAAAAAAAAAgP///////x8AAAAAAAAA+H+Aw/8A4A////////////9/AA8AAAAAAAAAAAAAAP///////x8AAAAAAAAA+H8Ajv/x4R/8//////////8/AAAAAAAAAAAAAAAAAP///////wcAAAAAAAAA+B8wmN///z/+/////////98fAAMAAAAAAAAAAAAAAP///////wMAAAAAAAAA+A8wEMf//z/+/////////2cOAAMAAAAAAAAAAAAAAP7/////fwEAAAAAAAAA+A8AEI7//x/8/////////wMOgAEAAAAAAAAAAAAAAPz//////wAAAAAAAAAA+AcABob//z/8/////////zcYgAEAAAAAAAAAAAAAAPz//////wAAAAAAAAAAwOB/AAAz/////////////x888AEAAAAAAAAAAAAAAPj//////wAAAAAAAAAAQPh/ABAg/////////////w88/gEAAAAAAAAAAAAAAPD/////fwAAAAAAAAAA4P9/AAAA/////////////w+AHwAAAAAAAAAAAAAAAMD/////HwAAAAAAAAAA8P9/AACA/////////////x/gAwAAAAAAAAAAAAAAAID/////DwAAAAAAAAAA+P//BweA/////////////x/AAAAAAAAAAAAAAAAAAID/////BwAAAAAAAAAA/P//D3/M/////////////z9AAAAAAAAAAAAAAAAAAAD7////BwAAAAAAAAAA/P///////////////////z8AAAAAAAAAAAAAAAAAAAD2/58HBgAAAAAAAAAA/P///////8///////////z8AAAAAAAAAAAAAAAAAAAD0/w8ADgAAAAAAAAAA/v///////5///////////x8AAAAAAAAAAAAAAAAAAADu/wcADgAAAAAAAACA//////8//x///////////x8AAAAAAAAAAAAAAAAAAADY/wcADAAAAAAAAADA//////8//z/k/////////w8AAAAAAAAAAAAAAAAAAACQ/wcACAAAAAAAAADg//////9//r/Q/////////w8AAAAAAAAAAAAAAAAAAAAw/wcAAAAAAAAAAADg//////9//v8cgP///////yMAAAAAAAAAAAAAAAAAAABA/gMAAAAAAAAAAADw/////////P9/AP///////zEAAAAAAAAAAAAAAAAAAAAA/AMAHwAAAAAAAAD4////////+P//AP7/////fxAAAAAAAAAAAAAAAAAAAAAA+AcccAAAAAAAAAD4////////+f9/APz/H///DwAAAAAAAAAAAAAAAAAAAAAA/AcewAMAAAAAAADw////////8f9/AOD/B/5/AAAAAAAAAAAAAAAAAQAAAAAA+A8eAHgAAAAAAAD4////////4/8/AOD/Af4/BgAAAAAAAAAAAAAAAAAAAAAA8N8PQPwCAAAAAADw////////4/8fAOD/APw/AiAAAAAAAAAAAAAAAAAAAAAAgP8PAAAAAAAAAADw////////x/8HAOB/APx/ADAAAAAAAAAAAAAAAAAAAAAAAP4PAABAAAAAAAD4////////h/8BAOA/AOz/ADAAAAAAAAAAAAAAAAAAAAAAAIj/AAAAAAAAAAD4////////z/8AAMAPAMD/ATAAAAAAAAAAAAAAAAAAAAAAAAD/AQAAAAAAAAD4////////nx8AAMAPAMD/ASAAAAAAAAAAAAAAAAAAAAAAAAD8AQAAAAAAAAD4/////////wcAAMAPAMD/AbAAAAAAAAAAAAAAAAAAAAAAAADgARAAAAAAAAD4/////////wAAAIAPAMD+AaAAAAAAAAAAAAAAAAAAAAAAAADAAEwAAAAAAADw////////f2AAAAAPAID4AUACAAAAAAAAAAAAAAAAAAAAAADAAf9TAAAAAADg/////////38AAAAPAED4AIAAAAAAAAAAAAAAAAAAAAAAAAAAMe9/AAAAAADA/////////38AAAAXAMAgAAQAAAAAAAAAAAAAAAAAAAAAAAAA7v//AAAAAACA/////////z8AAAASAMAAAIAHAAAAAAAAAAAAAAAAAAAAAAAAyP//AQAAAAAA/////////z8AAAAwAIAAAEAHAAAAAAAAAAAAAAAAAAAAAAAAwP//AwAAAAAA/v///////x8AAAAwAAADAAMDAAAAAAAAAAAAAAAAAAAAAAAAwP//fwAAAAAA/A/+/////x8AAAAAABgHAAcAAAAAAAAAAAAAAAAAAAAAAAAAwP///wAAAAAAEAD8/////w8AAAAAADAPwAMAAAAAAAAAAAAAAAAAAAAAAAAAgP///wEAAAAAAADA/////wcAAAAAAGAO4AMAAAAAAAAAAAAAAAAAAAAAAAAAwP///wEAAAAAAADA/////wMAAAAAAMAM+AMAAAAAAAAAAAAAAAAAAAAAAAAA4P///wMAAAAAAADg/////wEAAAAAAIAL/gMIAAAAAAAAAAAAAAAAAAAAAAAA8P///wMAAAAAAADg////fwAAAAAAAIAH/vMIAAAAAAAAAAAAAAAAAAAAAAAB+P///x8AAAAAAADg////PwAAAAAAAAAP/guIAwAAAAAAAAAAAAAAAAAAAAAA+P///38AAAAAAADg////PwAAAAAAAAAf/DmAEwAAAAAAAAAAAAAAAAAAAAAA+P////8BAAAAAADA////HwAAAAAAAAA+/DkA8wEAAAAAAAAAAAAAAAAAAAAA+P////8fAAAAAACA////DwAAAAAAAAA80Hhk/g8AAAAAAAAAAAAAAAAAAAAA+P////8/AAAAAAAA////BwAAAAAAAAA4AHgA+B8YAAAAAAAAAAAAAAAAAAAA+P//////AQAAAAAA////BwAAAAAAAAAwAAAAwD8OAAAAAAAAAAAAAAAAAAAA+P//////AQAAAAAA////DwAAAAAAAADAAAAAxH+AAAAAAAAAAAAAAAAAAAAA8P//////AQAAAAAA/v//DwAAAAAAAACAPwAAwH8AAAAAAAAAAAAAAAAAAAAA4P//////AQAAAAAA/v//DwAAAAAAAAAA+LIHQM8AAgAAAAAAAAAAAAAAAAAA4P//////AAAAAAAA/v//DwAAAAAAAAAAAAABAIADEAAAAAAAAAAAAAAAAAAAwP//////AAAAAAAA/v//DwAAAAAAAAAAAIAAAAAGAAAAAAAAAAAAAAAAAAAAgP////9/AAAAAAAA/P//HwAAAAAAAAAAAABAAQQAAAAAAAAAAAAAAAAAAAAAgP////8/AAAAAAAA/v//HyAAAAAAAAAAAACAHwQAAAAAAAAAAAAAAAAAAAAAAP////8fAAAAAAAA////HzAAAAAAAAAAAADADw4AAAAAAAAAAAAAAAAAAAAAAP////8fAAAAAAAA////HzAAAAAAAAAAAADuDx4AAAAAAAAAAAAAAAAAAAAAAP7///8fAAAAAAAA////H3gAAAAAAAAAAAD+Dz4AAAAAAAAAAAAAAAAAAAAAAPj///8fAAAAAAAA////Dz8AAAAAAAAAAID/Pz4AABAAAAAAAAAAAAAAAAAAAOD///8fAAAAAACA////Az8AAAAAAAAAAMD//z8AAAAAAAAAAAAAAAAAAAAAAOD///8fAAAAAAAA////AR8AAAAAAAAAAMD//38AAAAAAAAAAAAAAAAAAAAAAMD///8PAAAAAAAA/v9/AB8AAAAAAAAAAOD//38AAAAAAAAAAAAAAAAAAAAAAMD///8PAAAAAAAA/v9/AB8AAAAAAAAAAP7///8BAAAAAAAAAAAAAAAAAAAAAMD///8HAAAAAAAA/P9/gA8AAAAAAAAAgP////8BAAIAAAAAAAAAAAAAAAAAAMD///8DAAAAAAAA/P//gA8AAAAAAAAAwP////8HAAAAAAAAAAAAAAAAAAAAAOD//38AAAAAAAAA/P//gA8AAAAAAAAAwP////8HAAAAAAAAAAAAAAAAAAAAAOD//x8AAAAAAAAA/P9/AAcAAAAAAAAA4P////8PAAAAAAAAAAAAAAAAAAAAAOD//w8AAAAAAAAA+P8fAAIAAAAAAAAAwP////8fAAAAAAAAAAAAAAAAAAAAAOD//w8AAAAAAAAA+P8fAAAAAAAAAAAA4P////8fAAAAAAAAAAAAAAAAAAAAAOD//w8AAAAAAAAA+P8fAAAAAAAAAAAAwP////8fAAAAAAAAAAAAAAAAAAAAAOD//wcAAAAAAAAA8P8PAAAAAAAAAAAAwP////8/AAAAAAAAAAAAAAAAAAAAAPD//wMAAAAAAAAA4P8HAAAAAAAAAAAAgP////8/AAAAAAAAAAAAAAAAAAAAAPD//wMAAAAAAAAA4P8HAAAAAAAAAAAAgP////8fAAAAAAAAAAAAAAAAAAAAAPD//wAAAAAAAAAAwP8DAAAAAAAAAAAAgP////8fAAAAAAAAAAAAAAAAAAAAAPD//wAAAAAAAAAAwP8BAAAAAAAAAAAAgP8H/P8PAAAAAAAAAAAAAAAAAAAAAPD/fwAAAAAAAAAAwH8AAAAAAAAAAAAAgP8A+P8PAAAAAAAAAAAAAAAAAAAAAPD/PwAAAAAAAAAAgAMAAAAAAAAAAAAAgAcA6P8HAAAAAAAAAAAAAAAAAAAAAPj/BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgP8HAAACAAAAAAAAAAAAAAAAAPj/BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8DAAAEAAAAAAAAAAAAAAAAAPz/BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8DAAAIAAAAAAAAAAAAAAAAAPz/AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGwAAAA8AAAAAAAAAAAAAAAAAPg/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAPw/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAPwHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOABAAAPAAAAAAAAAAAAAAAAAPwXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAAAIADAAAAAAAAAAAAAAAAAPgHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAOABAAAAAAAAAAAAAAAAAPgHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAAAAAAAAAAAAAAAAAAAPwBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHgAAAAAAAAAAAAAAAAAAP4BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAAAAAAAAAAAAAAAAAAP4DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP4BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHwAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAHAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAeAAAAAAAAAAAAAAAAAIAPAAAAgP//fIDH/wEAAAAAAAAAAAAAAAAAAAAAAIAGAAAAAAAAAAAAAAAAAP7/PwDA/////////z8AAAAAAAAAAAAAAAAAAAAAAAAGAAAAAAAAAAAAAAAg4P///wP8//////////9HAAAAAAAAAAAAAAAAAAAAADA/AAAAAAAAAAAAAADg+f///wH/////////////DwAAAAAAAAAAAAAAAAAAAGI/AAAAAAAAAAB/f0L///////H/////////////3wcAAAAAAAAAAAAAAAAAAP5+AAAAAAAA/v////////////j//////////////38AAAAAAAAAAAAAAAcAAED+AAAAAACA////////////f////////////////z8AAAAAAAAAAAYA4P//ef//AAAAAADw/////////////////////////////wcAAAAAAAAQ8P4TgP////8/AAAAAAD8/////////////////////////////wEAAAAAAPD///////////8PAAAAAPD/////////////////////////////PwAAAAAAoP3//////////38AAAAAwP//////////////////////////////fwAAAADAv////////////wcAAAAA/P///////////////////////////////wQAAAAA////////////P4AAAPwA/////////////////////////////////wQAAAAf8P///////////yADAP4Bw///////////////////////////////DwAAAAAAwP///////////xDgwH8A/v//////////////////////////////DwAAAACA//////////////8DAAD8////////////////////////////////PwAAAAAA/P////////////8f+P///////////////////////////////////wMAAP7///////////////////////////////////////////////////////8B////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////","eocene":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD6/w8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADw////qP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAND/////////////AQAAAAAAAAD8AQAAACoAAAAAAAAAAAAAAAAAAAAAAAAAAPz///////////9/AAAAQFUAAP7/LwAAwP8AAAAAAAAAAAAAAAAAAAAAAAAAfvz//y/+//////8PAADg//8AAAAAAAAAQP8XAAAAAAAAAAAAAAAAAAAAAAAA+P////////////8BAADA/w8AAAAAAAAAAMB/AAAAAAAAAAAAAAAAAAAAAPj/UP38//D///////8HAAAA/n8AAAAAAAAAAAB/AAAAAAAAAAAAAAAAAAAAAP7v4f//f8D///////8AAAAAOAAAAAAA/wMAALj/HwAAAAAAAAAAAAAAAAAAAPD/////HwAA//////8HAAAAAAAAAADwHwAA8P//fwAA8P8BAAAAAAAAAAAAgB8+APD/HwAA/P////8BAAAAAAAAAAD8AQAA/v//PwAAAAAAAAAAAAAAAAAAgP8Hzv///wAA+P////8AAAAAAAAAAAA+AA7w/////4cfAA8AAAAAAAAAAAAAwP//z3/+/wMA+P///38AAAAAAAAAAIAfAP////////8/wP8DAAAABwDAAQAAgP//H//+/z8A8P///38AAAAAAAAAAIAfwP////////////8PAADAAAD8/wEAAOD/f/z9//8A8P///38AAAAAAP4PAAA8wP//////////////HwAAAAD////7///////jx/8D8P///x8AAAAA8P9/AHCA////////////////////B+D/////////D///x/8DAP///wcAAAAA/v//j8f/////////////////////P4D/////////////x/s/4P//DwAAAAAA/P//v////////////////////////+f/////////////B/5/wP//B3A4AAAA//////////////////////////////P/////////////wf8/wP9/APB/AAAA//f/+P//////////////////////4OD/////////////5/8PgP8fAOB/AADA//v/////////////////////////AA7+///////////3D/gPAP8PAIAHAAD4////////////////////////////AMD///////////+A588HAP4HAAAAAAD+f///////////////////////////AOD//////////38A4B8AAPwHAAAAAAD/P///////////////////////+/8HAPD//////////38A4P8AAOADAAAAAAD/f/7/////////////////////4f8AAAD+f8D//////z8A4P8eAAAAAAAAAAD///j/////////////////////+AAAAADgHwD+//////8A4P8/AAAAAAAAwAH+P/j//////////////////wcAfAAAAADgDwD4//////8BwP9/AAAAAAAA4AeA//7//////////////////wEA/wAAAAB4AADw//////8fwP//AAAAAAAA4Af4P///////////////////fwCA/wAAAAAfAADg////////4f//AQAAAAAAwAf4B///////////////////PwDAfwAAAIADAAAA/v//////////BwAAAAAA/g/w+///////////////////PwCAfwAAAAAAAADA////////9///HwAAAAAA/h/+/////////////////////w+AHwAAAAAAAACA+///////9///HwAAAAAA/v///////////////////////w+ADwAAAAAAAAAA+P//////////HwAAAAAAzv///////////////////////x+ABwAAAAAAAAAA+P//////////HwAAAAAAgP///////////////////////x/AAQAAAAAAAAAA8P////////97fgAAAAAAAPz//////////////////////x8AAAAAAAAAAAAAgP7///////8PPgAAAAAAAP///////////////////////wQAAAAAAAAAAAAAAP////////8HXgAAAAAAAP7/////////////////////fwQAAAAAAAAAAAAAAP////////+PAAAAAAAAAPz//////T/+////////////PwQAAAAAAAAAAAAAAP//////////AAAAAAAAAPj////j/g//////////////HwAAAAAAAAAAAAAAAP////////8dAAAAAAAAAPj/+f8B/If/////////////DwQAAAAAAAAAAAAAAP///////z8EAAAAAAAA+P/H8/8A8I//////////////Bx4AAAAAAAAAAAAAgP///////x8AAAAAAAAA+H+Aw/8A4A////////////9/AA8AAAAAAAAAAAAAAP///////x8AAAAAAAAA+H8Ajv/x4R/8//////////8/AAAAAAAAAAAAAAAAAP///////wcAAAAAAAAA+B8wmN///z/+/////////98fAAMAAAAAAAAAAAAAAP///////wMAAAAAAAAA+A8wEMf//z/+/////////2cOAAMAAAAAAAAAAAAAAP7/////fwEAAAAAAAAA+A8AEI7//x/8/////////wMOgAEAAAAAAAAAAAAAAPz//////wAAAAAAAAAA+AcABob//z/8/////////zcYgAEAAAAAAAAAAAAAAPz//////wAAAAAAAAAAwOB/AAAz/////////////x888AEAAAAAAAAAAAAAAPj//////wAAAAAAAAAAQPh/ABAg/////////////w88/gEAAAAAAAAAAAAAAPD/////fwAAAAAAAAAA4P9/AAAA/////////////w+AHwAAAAAAAAAAAAAAAMD/////HwAAAAAAAAAA8P9/AACA/////////////x/gAwAAAAAAAAAAAAAAAID/////DwAAAAAAAAAA+P//BweA/////////////x/AAAAAAAAAAAAAAAAAAID/////BwAAAAAAAAAA/P//D3/M/////////////z9AAAAAAAAAAAAAAAAAAAD7////BwAAAAAAAAAA/P///////////////////z8AAAAAAAAAAAAAAAAAAAD2/58HBgAAAAAAAAAA/P///////8///////////z8AAAAAAAAAAAAAAAAAAAD0/w8ADgAAAAAAAAAA/v///////5///////////x8AAAAAAAAAAAAAAAAAAADu/wcADgAAAAAAAACA//////8//x///////////x8AAAAAAAAAAAAAAAAAAADY/wcADAAAAAAAAADA//////8//z/kfwAAAP///w8AAAAAAAAAAAAAAAAAAACQ/wcACAAAAAAAAADg//////9//r/QfwAAAP///w8AAAAAAAAAAAAAAAAAAAAw/wcAAAAAAAAAAADg//////9//v8cAAAAAP///yMAAAAAAAAAAAAAAAAAAABA/gMAAAAAAAAAAADw/////////P9/AAAAAP///zEAAAAAAAAAAAAAAAAAAAAA/AMAHwAAAAAAAAD4////////+P//AAAAAP//fxAAAAAAAAAAAAAAAAAAAAAA+AcccAAAAAAAAAD4////////+f9/AAAAAP//DwAAAAAAAAAAAAAAAAAAAAAA/AcewAMAAAAAAADw////////8f9/AAAAAP5/AAAAAAAAAAAAAAAAAQAAAAAA+A8eAHgAAAAAAAD4////////4/8/AAAAAP4/BgAAAAAAAAAAAAAAAAAAAAAA8N8PQPwCAAAAAADw////////4/8fAAAAAPw/AiAAAAAAAAAAAAAAAAAAAAAAgP8PAAAAAAAAAADw////////x/8HAAAAAPx/ADAAAAAAAAAAAAAAAAAAAAAAAP4PAABAAAAAAAD4////////h/8BAAAAAOz/ADAAAAAAAAAAAAAAAAAAAAAAAIj/AAAAAAAAAAD4////////z/8AAAAAAMD/ATAAAAAAAAAAAAAAAAAAAAAAAAD/AQAAAAAAAAD4////////nx8AAAAAAMD/ASAAAAAAAAAAAAAAAAAAAAAAAAD8AQAAAAAAAAD4/////////wcAAAAAAMD/AbAAAAAAAAAAAAAAAAAAAAAAAADgARAAAAAAAAD4/////////wAA/P//A8D+AaAAAAAAAAAAAAAAAAAAAAAAAADAAEwAAAAAAADw////////f2AA/P//A4D4AUACAAAAAAAAAAAAAAAAAAAAAADAAf9TAAAAAADg/////////38A/P//A0D4AIAAAAAAAAAAAAAAAAAAAAAAAAAAMe9/AAAAAADA/////////38A/P//A8AgAAQAAAAAAAAAAAAAAAAAAAAAAAAA7v//AAAAAACA/////////z8A+P//A8AAAIAHAAAAAAAAAAAAAAAAAAAAAAAAyP//AQAAAAAA/////////z8A8P//A4AAAEAHAAAAAAAAAAAAAAAAAAAAAAAAwP//AwAAAAAA/v///////x8A4P//AAADAAMDAAAAAAAAAAAAAAAAAAAAAAAAwP//fwAAAAAA/A/+/////x8AAP8/ABgHAAcAAAAAAAAAAAAAAAAAAAAAAAAAwP///wAAAAAAEAD8/////w8AAP8PADAPwAMAAAAAAAAAAAAAAAAAAAAAAAAAgP///wEAAAAAAADA/////wcAAP8HAGAO4AMAAAAAAAAAAAAAAAAAAAAAAAAAwP///wEAAAAAAADA/////wMAAP8DAMAM+AMAAAAAAAAAAAAAAAAAAAAAAAAA4P///wMAAAAAAADg/////wEAAP8BAIAL/gMIAAAAAAAAAAAAAAAAAAAAAAAA8P///wMAAAAAAADg////fwAAAH4AAIAH/vMIAAAAAAAAAAAAAAAAAAAAAAAB+P///x8AAAAAAADg////PwAAAH4AAAAP/guIAwAAAAAAAAAAAAAAAAAAAAAA+P///38AAAAAAADg////PwAAAH4AAAAf/DmAEwAAAAAAAAAAAAAAAAAAAAAA+P////8BAAAAAADA////HwAAAHwAAAA+/DkA8wEAAAAAAAAAAAAAAAAAAAAA+P////8fAAAAAACA////DwAAAHgAAAA80Hhk/gEAAAAAAAAAAAAAAAAAAAAA+P////8/AAAAAAAA////BwAAAPgAAAA4AHgA+AEAAAAAAAAAAAAAAAAAAAAA+P//////AQAAAAAA////BwAAALgAAAAwAAAAwAEAAAAAAAAAAAAAAAAAAAAA+P//////AQAAAAAA////DwAAAJABAADAAAAAxAEAAAAAAAAAAAAAAAAAAAAA8P//////AQAAAAAA/v//DwAAAIABAACAPwAAwAEAAAAAAAAAAAAAAAAAAAAA4P//////AQAAAAAA/v//DwAAAIADAAAA+LIHQAEAAAAAAAAAAAAAAAAAAAAA4P//////AAAAAAAA/v//DwAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAwP//////AAAAAAAA/v//DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgP////9/AAAAAAAA/P//HwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgP////8/AAAAAAAA/v//HyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8fAAAAAAAA////HzAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8fAAAAAAAA////HzAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP7///8fAAAAAAAA////H3gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPj///8fAAAAAAAA////Dz8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOD///8fAAAAAACA////Az8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOD///8fAAAAAAAA////AR8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMD///8PAAAAAAAA/v9/AB8AAAAAAAAAAAAAAB4AAAAAAAAAAAAAAAAAAAAAAMD///8PAAAAAAAA/v9/AB8AAAAAAAAAAAAAAD4wAAAAAAAAAAAAAAAAAAAAAMD///8HAAAAAAAA/P9/gA8AAAAAAAAAAAAAAH4eAwAAAAAAAAAAAAAAAAAAAMD///8DAAAAAAAA/P//gA8AAAAAAAAAAAAAAP4MAwAAAAAAAAAAAAAAAAAAAOD//38AAAAAAAAA/P//gA8AAAAAAAAAAAAAAP4ADAAAAAAAAAAAAAAAAAAAAOD//x8AAAAAAAAA/P9/AAcAAAAAAAAAAAAAAP4BzAAAAAAAAAAAAAAAAAAAAOD//w8AAAAAAAAA+P8fAAIAAAAAAAAAAAAAAN4PQAAAAAAAAAAAAAAAAAAAAOD//w8AAAAAAAAA+P8fAAAAAAAAAAAAAGAAAAAfAAAAAAAAAAAAAAAAAAAAAOD//w8AAAAAAAAA+P8fAAAAAAAAAAAAAGDgAQwMAAAAAAAAAAAAAAAAAAAAAOD//wcAAAAAAAAA8P8PAAAAAAAAAAAAAADgHwwAAAAAAAAAAAAAAAAAAAAAAPD//wMAAAAAAAAA4P8HAAAAAAAAAAAAAADgHx4AAAABAAAAAAAAAAAAAAAAAPD//wMAAAAAAAAA4P8HAAAAAAAAAAAAAID3Dz4AAAABAAAAAAAAAAAAAAAAAPD//wAAAAAAAAAAwP8DAAAAAAAAAAAAAID/D/4AAAAAAAAAAAAAAAAAAAAAAPD//wAAAAAAAAAAwP8BAAAAAAAAAAAAAOD/P/4AAAAAAAAAAAAAAAAAAAAAAPD/fwAAAAAAAAAAwH8AAAAAAAAAAAAAAPj///8AAAAAAAAAAAAAAAAAAAAAAPD/PwAAAAAAAAAAgAMAAAAAAAAAAAAAAPj///8BAAAAAAAAAAAAAAAAAAAAAPj/BwAAAAAAAAAAAAAAAAAAAAAAAAAA4Pz///8BAGAAAAAAAAAAAAAAAAAAAPj/BwAAAAAAAAAAAAAAAAAAAAAAAAAA+P////8HAGAAAAAAAAAAAAAAAAAAAPz/BwAAAAAAAAAAAAAAAAAAAAAAAAAA/P////8PAAAAAAAAAAAAAAAAAAAAAPz/AwAAAAAAAAAAAAAAAAAAAAAAAAAA/v////8/AAAAAAAAAAAAAAAAAAAAAPg/AAAAAAAAAAAAAAAAAAAAAAAAAAAA//////8/AAAAAAAAAAAAAAAAAAAAAPw/AAAAAAAAAAAAAAAAAAAAAAAAAAAA/v////9/AAAAAAAAAAAAAAAAAAAAAPwHAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AQAAAAAAAAAAAAAAAAAAAPwXAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AQAAAAAAAAAAAAAAAAAAAPgHAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AwAAAAAAAAAAAAAAAAAAAPgHAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////BwAAAAAAAAAAAAAAAAAAAPwBAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v//////BwAAAAAAAAAAAAAAAAAAAP4BAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v//////AwAADAAAAAAAAAAAAAAAAP4DAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v//////AwAAOAAAAAAAAAAAAAAAAP4BAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AQAA8AMAAAAAAAAAAAAAAP8BAAAAAAAAAAAAAAAAAAAAAAAAAAAA//8B/v//AQAA4AcAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAPxAA/P//AAAA4AMAAAAAAAAAAAAAAP6ABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA7P//AAAAoAMAAAAAAAAAAAAAAP4BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgP9/AAAA8AMAAAAAAAAAAAAAAPwBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP5/AAAA+AAAAAAAAAAAAAAAAOAPAADAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAP4/AAAAeAAAAAAAAAAAAAAAAIADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAHAAAAfgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/AAAAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/AACAHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/AAAAAAAAAAAAAAAAAMAfAAAAwP///8Dv/wMAAAAAAAAAAAAAAAAAAAAAAMAPAAAAAAAAAAAAAAAAAP//fwDg/////////38AAAAAAAAAAAAAAAAAAAAAAAAPAAAAAAAAAAAAAABw8P///wf+///////////vAAAAAAAAAAAAAAAAAAAAAPh/AAAAAAAAAAAAAADw/////4P/////////////HwAAAAAAAAAAAAAAAAAAAPd/AAAAAAAAAID//+f///////v//////////////w8AAAAAAAAAAAAAAAAAAP//AAAAAAAA//////////////3///////////////8AAAAAAAAAAAAAgA8AAOD/AQAAAADA/////////////////////////////38AAAAAAAAAAA8A8P//////AQAAAAD4/////////////////////////////w8AAAAAAAA4+P8/wP////9/AAAAAAD+/////////////////////////////wMAAAAAAPj///////////8fAAAAAPj/////////////////////////////fwAAAAAA8P////////////8AAAAA4P///////////////////////////////wAAAADw/////////////x8AAAAA/////////////////////////////////xcAAADA/////////////6ACAP/D/////////////////////////////////xcAAMB//P///////////+sPgP/H////////////////////////////////PwAAAAAA8P///////////1f48/+B////////////////////////////////PwAAAADg//////////////8PAAD//////////////////////////////////wAAAAAA//////////////9//v///////////////////////////////////w8AgP////////////////////////////////////////////////////////8H////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////","pangaea":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD5/AIAHAOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAAAAAAAAAAAAP4/AP4fAPADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOABAAAAAAAAAAAAAP8fAP4fAPA/AAAAgAEAAAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP4HAAAAAPD/AADA/wEAAIAfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4HAAAAAADwPwDAHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+AAD//wAA+B8AAPx/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMD/APD//8AH+P/8/f//5wEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPAfAPz//+8f/////////wMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPiDgf///////////////wEAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAAAAAAAAAHzA////////////////5wwAAAAAAAAAAAAAAAAAAAAAAAAAAACfAwAA4P8HAD7g////////////////ABwAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AwAA+P8fAH7g////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AwAA/P9/gPn/////////////////AQAAAAAAAAAAAAAAAAAAAAAAAAAAAACcAQAA/v//uP////////////////8PAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////8HAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4//3/////////////////7/8DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+////////////////////xwcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////4wMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/3///////////////////5wcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwID/z/////////////////8D8AcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8IP/3////////////////38A+AcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8AH/v////////////////x8A+AcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA5wH+/////////////////w8A+AcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wH+/////////////////wcA8AEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACA7wN++////////////////+cB4AEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACA78c///////////////////8B4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACA8f////////////////////8HMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P////////////////////8HAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8P////////////////////8HAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPwf+P////////////////////8HAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////8HAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwP///////////////////////38GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4P///////////////////////z8GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P///////////////////////x8GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v///////////////////////x8fAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////w8PAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACA/////////8//v////////////wcfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADw/////////wP8z////////////wAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADw/////////wPwz///////////fwAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4//////////Pjz///////////f4AHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+////////////n///////////PwADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+////////////P//////////ffYAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+////////////P///////////8OAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD6////////////P///////////+PwHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8////////////P///////////8H8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+////////3wcA+P////////9/gA8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAID+/////////wcAwP//////////gA8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMD/////////3w8AwP//////////AAcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMD/////////3w8AwP//////////AQMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOD//////+///z8AwP//////////AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOD//////w///z8CwP//////////AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOD//////wP///8/wP//////////AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOD//////wf/////w///////////AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOD//P///wP/////A8D/////////AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAP8P///wM/3///A8D/////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAD8P///wP+////A/D/////////AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPAB8P///4H/////B/D//x/w//+/AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPAB8P//f/P7////H8D//x7w//+fAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAD8P//////////Pw/+/x7w//+HAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAHwP//////////fz/7fx7w//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMA/wP/////9/////3///x/w/38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOB/gP/////9/////////x/w/+8AAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOB/gP/////x////////f//g/2cAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOB/gP/////z//////////7B/28ABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAD4P/////x//////////2B/x8ABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAD8f3////4/////////+2B/z8ABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAD8+D////4//////////8A+D8AHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAHM0Dw/3/8//////////8A+D8AHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPADBgBA/n/8/////////z8A+D8AbgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPADBwAA/H/8/////////38A2D8AHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALAABwAAPn/8/////////38AED+AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAABwAAfj38/////////z8AOB+A8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABjAAwAA8B/4/////////x8AOAQA6AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADhABgDAoA/w/////////wcAOADgYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHgABgDAAA/w////////OwAA8ADgAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAAwAAAMb+//////8PAAAA4AH4AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAABwAAAML///////8PAAAA5wP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwAAAOD///////8PAAAA7gP8AAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAAPD///////8PAAAA/AP/AAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAAPD///////8HAAAA+MP/PvMGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAAwP//+/////8fAAAA8MP/D/N8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAA4P//g/n/////Dw4A8MP/D+B+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAA4P//D+D//////w8A4Ed/Dpn/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P//P8D//////w8A4A9/Hhn+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+P//P4D//////w8AgA80PgDwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P//HwD+/////wcAAA8ADgDzAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAA/P//PwD//////wcAAA4AAADwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAA+P//PwD//////wMAAHwQgAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P//PwD//////wMAAPD//QMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P//P4D//////wEAAOD+zQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P//f4D//////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P///wH/////fwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v///wP+////PwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P///wP8////BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v///wP8////AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v///wP+////AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v///wP8////AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P///wP8//9/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P///wP8//9/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+P///wP+////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P///w/8////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P///wf+////APABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v///x////9/APgDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////5////9/APgDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADA/////7//////APgDAAAAAMAMAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADw////////////AP4DAAAAAOBsBiAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4////////////AP8DAAAAAPBgAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////gP8HAAAAAHgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAID/////////////wP8HAAAA+AEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMD///////////9/+P8PAAAA/AcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPj///////////8P+P8fAAAA/P8BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////8H+P8/AAAA+P8DAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwP////////////8B+P9/AAAA8LEAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P////////////8B/P9/AAcA8AEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+P////////////8B/v//5wcAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P////////////8B/v///wcAgAEAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAADg/////////7////8B/v//fwAAAAsAAAAAAP4BAAAAAAAAAAAAAAAAAAAAAAD4/////////4P///8A/v///wAAAH8AAAAAAP4BAAAAAAAAAAAAAAAAAAAAAAD+/////////wH//x8A/P///wAAAP8AAAAAAPADAAAAAAAAAAAAAAAAAAAAAAD//////////wD//x8A+P//BwCQB/8HAAAAAMADAAAAAAAAAAAAAAAAAAAAAID////////9fwD//x8A+B/fAQD+A/5/AgAAAIADAAAAAAAAAAAAAAAAAAAAAMD/Z5v//3/gDwD+/wMA+B8AgAH+B/7/XwAAAMADAAAAAAAAAAAAAAAAAAAAAID/BwCPvwWAAAD+/wMA/AcAgAH8/////wAAAIAHAAAAAAAAAAAAAAAAAAAAAMAHAAAAAAAAAAD//wAAYAAAAAD+/////wcAAIADAAAAAAAAAAAAAAAAAAAAAOABAAAAAAAAAAD+fwAAgA8AAOD//////w8AAIAPAAAAAAAAAAAAAAAAAAAAAOADAAAAAAAAAAAQDABg9n8AAPD//////w8AAIAfAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAADg//8DAPD//////x8AAAAfAAAAAAAAAAAAAAAAAAAAAADAAAAAAAAAAAAAAADw//8HAPz//////x8AAAAAAAAAAAAAAAAAAAAAAAAAAADAAQAAAAAAAAAAAP7+///Hv////////38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4P/////v/////////38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+P////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADA//////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADg//////////////////8DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADg//////////////////8DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAADw//////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABYAAADw//////////////////9xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8AAADg/////////////////3/4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAcAAAD4/////////////////z/8AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAcAAAD8/////////////z+9wAn4AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8AAAD8//////////////8wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgL8BAAD+//////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAQAAAP8fAAD8//////////////8BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAQAAAPj/AwDz//////////////8DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP7/B8Cf//////////////8DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPz/H4D///////////////8HAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPj8PwA+//////////////8/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+f2yP//////////////8fAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAID///7///////////////8/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOD///////////////////8fAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPD///9///////////////9/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPj/////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYP7/////////////n/v/4/9/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P//7////////38EAOAbAMAbAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA6P+3/f///////38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAW1/////////wcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD1/////////w8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANT//////////x/8AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKz+/////////x//AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASGr////////////fFQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA2Pb/////////////PwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOD///////////8/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACwP////////6VAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAiMj0//8/IwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","gondwana":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwOQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgDwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADj+/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAADD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMD//wMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMD//wEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIOD//x8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYPz/v38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcP//P/8BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAsP//f/4BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMP////wDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP7/f/gDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMABYP//P8AHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAP8P//HwAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwg4H/6f//HwAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADw4YP9////DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAQDw4QH8////DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAQD4AAD8////HwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgBwCQAAj+////DwMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgDwAAAB7+////nx8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgBwAAgAf//////z8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAgDP//////38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgPP///////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfwPH//////98JAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMB/wPH//////z8fAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOD/wPH//////z8eAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPD/of///////z8OAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgf//+////////z8eAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAw////////////z84AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADc4////////////384AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAD84////////////z9wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACh/wP+4d///////////x/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAND//w//wP///////////x/wAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPj//w/4YP///////////x94AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPz//z/48f///////////x94AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPj//3/8+////////////x98AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYP7///////3///////////88AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+P////////////////////8fAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P///////////////////+sfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P///////////////////+EeAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v///////////////////0ceAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v///////////////////wcIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACA/////////////////////wMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADA/////////////////////w8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADA/////////////////////z8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAj////////////////////38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA/7///////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgA/j//////////////////38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwA/D///////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwA/D//////3/+//////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4B/j//////z/4//////////8CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8D/j//////x/w7/////////8HAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+D/j//////7/h7////////38GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/D/z////////P7/////////8GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/CPj/////////3////////38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMA/APj/////////n////////z8wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKAOAPj/////////n////////z9wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgACPj///////7/n////////x9wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgADPv////8/z/8H////////x/gFgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAzP///3/w/x8A2P///////w/gHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAA7v///x/w/z8AwP///////x/AzwAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAzvP//x/4/z8AwP///////x0A7wGAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAADAB+D//x/8/38AwP///////xkA8ADwBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB8D//wn8/38AwP///3/+/wMA8AD2DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcD//w/4//8NwP///w/8/x+AWQDvHwAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAYD///////9/wP///wX8/z+AAZj/HwAAAAAAAAAAAAAAAAAAAAAAAAAAAABgAAD8////////x+f//w/4/z8AADh/HgAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAD4////////A+D/fw/4/38ABzBCDAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAADw////////A+D/fw/g/3+AByLDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAADg////////A/D/fx/A/38ABwMBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAACA////////B/D/f/+B+3+Az2EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgAAAA///9////HwD+f/+B8D+A30MAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgAAAA///x////Pw/7f/8BcDzA3w8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgAACA///4/////3////4BwADA/x8AAAAAAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAM/3/w//////////sB4AHgvw8DAAAADAAAHgAAAAAAAAAAAAAAAAAAAAAAAAAI5z/8/////////7sBwAngP4cDAAAADACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAjh/+//////////8AwH/wP8IBAAAAAADAfQAAAAAAAAAAAAAAAAAAAAAIAAAA/A////////////8BAH7wPzABAAAAAAAAaAAAAAAAAAAAAAAAAAAAAAAAAAAA8I////////////8BAPzgHzAAAAAAwAAA8AAAAAAAAAAAAAAAAAAAAAAAAAAA8AD///////////8A4PWABQYAAAADwAAA4AAAAAAAAAAAAAAAAAAAAAAAAAAA8AD///////////8A4P8BAAcAAAADAAAAwAMAAAAAAAAAAAAAAAAAAAAAAAAAIAD//////////38AAP8P8AEAAEAAAAAAwAcAAAAAAAAAAAAAAAAAAAAAAAAAAAT///////+//z8AAPgf+AAAAMAAAAAAgAcAAAAAAAAAAAAAAAAAAAAAAAAAAG7//////////w8AAPC/fgAAABgAAAAAAAMAAAAAAAAAAAAAAAAAAAAAAACAgf///////////wMAAMD/FwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADg7///////////3wEAAAD8AwAAAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8////////////BwAAAAAAAAAAgAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+//////////8/AAAAAAAAAAAAAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+//////////8/AAAAAAAAAAAAgAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////9/AAAAAAAAAAAAAHEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAID///////////9/AAAHAAAAAAAAAHgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMD////f//////9/AMAHAAAAAAAAwB8AgD8AAAAAAAAAAAAAAAAAAAAAAAAAAOD///8P//////9/+P8PAAAAAAAA+B8A+P8AAAAAAAAAAAAAAAAAAAAAAAAAAPD///9/2P////////8HAAAAAAAA/AMA+f8DAAAAAAAAAAAAAAAAAAAAAAAAAPz///+/AP////////8HAAAAAAAA/gMA//8fAAAAAAAAAAAAAAAAAAAAAAAAAP7/////APz///////8DAAAAAAAA/gP///9/AAAAAAAAAAAAAAAAAAAAAAAAAPz///9/APz///////8HAAAAAAAA+Nv///9/OAAAAAAAAAAAAAAAAP8BAAAAAP7///9/APj///////8DAAAAAAAAwPn/////eQAAAAAAAAAAAAAAAP8HAAAAAP7///9/AID///////8DAAAAAAAAAOD/////eQAAAAAAAAAAAAAA8P//dwAAAP7///9/AMD///////8BAAAAAAAAAOD/////CQAAAAAAAAAAAAAA8P///wMAgP////9/AOD///////8AAAAAAAAAAAD+////AQAAAAAAAAAAAAAAYPv/////+/////9/APD//////38AAAAAAAAAAAD8////AQAAAAAAAAAAAAAAIPD/////////////APj//////38AAAAAAAAAAAz+////AAAAAAAAAAAAAAAAAOD/////////////Afj//////x8AAAAAAAAAAI7/////AAAAAAAAAAAAAAAAAID8////////////A/D//////w8AAAAAAAAAAP7///8fAAAAAAAAAAAAAAAAQAD8////////////A+D//////w8AAAAAAAAAAP////8PAAAAAAAAAAAAAAAAwADw////////////A+D//////wcAAB8AAAABwP////8PAAAAAAAAAAAAAAAAwACw////////////A8D//////wMA8B8AAMAD4P////8PAAAAAAAAAAAAAAAAAACA////////////AeD//////wMA4H8AAMAD4P////8BAAAAAAAAAAAAAAAAAAAA/P//////////AeD//////wEA4P8CAPABAP///38GAAAAAAAAAAAAAAAAAAAA/v//////////AOD//////wcA4P8DAHAAAP7///9/HwAAAAAAAAAAAAAAAAAA/v//////////AOD//////wcAwP9/APwHAP///////wAAAAAAAAAAAAAAAAAA/P//////////A/D//////w8A8P//D/8DAP///////w8AAAAAAAAAABgAAAAA+P//////////AfD//////w8A8P////+Hgf///////z8AAAAAAAAAABgAAAAAgP//////////B/j//////18A+P////+Bgf///////z8AAAAAAAAAAAAAAAAAgP//////////B////////38A8P////8AAP7//////x8AAAAAAAAAAAAAAAAAgP//////////h/////////8A+P///38AAP7//////w8AAAAAAAAAAAAAAAAAAP7/////////z/////////8A/P///38AAPz//////wMAAAABAAAAAAAAAAAAAPz///////////////////+B/////x8AAP7//////wcAmP8TAQAAAAAAAAAAAOD///////////////////+B/////wcAAP///////x8A+P//BwAAAAAAAAAAAMD///////////////////8A/////wMA4P///////x8A////DwAAAAAAAAAAAAD+/////////////////x8A/v//PwAA4P///////weA9///PwAAAAAAAAAAAAD4/////////////////x8A/P//BwAA+P///////weA/v//P/4BAAAAAAAAAAAA5P///////////////wcA/v//DwAA8P///////w8A/v////8AAAAAAAAAAAAA4P//////////////fwAA/P//HwDk8P///////z8A//////8DAAAAAAAAAAAAAP///////////////wAA+P//B4D/+//////////4//////8fAADk/AwAAAAAAP///////////////wcAgP//B/P///////////////////9/gHv+//8AAAAAAP///////////////wcAAMD/4///////////////////////8f9/A2EAAAAAAPj//wGI/////////w8AAID/+P//////////////////////z/8PAAAAAAAAAIDgAwDA/////////wMAAIAD+P////////////////////////8fAAAAAAAAAAAAAACA/////3/7HwAAAAAA//////////////////////////8DAAAAAAAAAAAAAAAA/////3/9PwAAAAAA/v//////////////f////3v//38AAAAAAAAAAAAAAADg/////3/9PwAAAACA///////////f////////3z/A/w8AAAAAAAAAAAAAAADA//////v9DwAAAAAA///////////////////vdgEAAAAAAAAAAAAAAAAAAAD4//////f9BwAAAID/////////2/////////8fNAAAAAAAAAAAAAAAAAAAAAD//////9/dAQAAAAD6//////9v+/////////8P/r0AAAAAAAAAAAAAAAAAAAD+////v991AQAAAAD4/////1/r//////////9//68AAAAAAAAAAAAAAAAAAAD///////oVAAAAAID//////1X/////////////qqsAAAAAAAAAAAAAAAAAAACADdT/+60AAAAAACj+////VVX//////////////78CAAAAAAAAAAAAAAAAAAAAAAAAFAAAAAAAwP7///+vVv3///////////////8vAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA6/////+W0v/////////////////fBgAAAAAAAAAAAAAAAAAAAAAAAAAAAABV9f///2+Stv//////////////////zwQAAAAAAAAAAAAAAAAAAAAAAAAAJCn1////7yaS3f//////////////////fwcAAAAAAAAAAAAAAAAAAAAAAADQtm3brn+/OyNi///////////////9/////x2CIAgGAAAAAEgIAgAAAAAAAIaYmchPr+97DmHc/////////3//9/v/u7///+fBwPH7RnJzjPFJ9j4eDI5L3fR3jHO3/f6HA8Hn//////3//3/9ltzaU/Vynx12AA/a/MbNBg/vzt0DD/hm5x0efL4Znz34AG+865zXn7vdtG7/ITJEgCYpIOUAAPAxAQMVBDkCSQBhEQRIREgFQAo4JMEGAACLJNBQiSDEImKq","cryo":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/AAAAAAAAAADeAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAy/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM4/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAAAAPQPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/AAAAAPgPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAPh/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAfAAAAAPx/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwHEAAAAHDwAAAP4/AAAAAAAAAAAAAAAAAAAADwAAAAAAAAAAAAAAAAAAAAAA+H8AAACADwaAgf9/AAAAAAAAAAAAAAAAAACAHwAAAAAAAAAAAAAAAAAAAAAA8H8AQAAADgbAwf8/AAAAAAAAAAAAAAAAAADg/wEAAAAAAAAAAAAAAAAAAAAAwD/4+AcAAB7g//9/AAAAAAAAAAAAAAAAAAD4//8BAAAAAAAAAAAAAAAAAAAA4A/8/w8AAB4A//8/AAAAAAAAAAAAAAAAAAD8//8DAAAAAAAAAAAAAAAAAAAA4Af+/x8AB/gA//8fAAAAAAAAAAAAAAAAAAD+//8DAAAAAAAAAAAAAAAAAAAw+Af+/z/AD/x5//8fAAAAAAAAAAAAAAAAAAD///8BAAAAAAAAAAAAAAAAAAB8+Af//z/gA/////8fAAAAAAAAAAAAAAAAAMD///8AAAAAAAAAAAAAAAAAAAB//L///z9wgP////99AAAAAAAAAAAAAAAAAOD//38A4AEAAAAAAAAAAAAAAID//P///394zP/////7AQAAAAAAAAAAAAAAAMD//x8A/gEAAAAAAAAAAAAAAMD//////v83/v/////7AQAAAAAAAAAAAAAAAMD//wIA/wEAAAAAAAAAAAAAAID///9//v8////////5AQAAAAAAAAAAAAAAAOD/fwAA/wEAAAAAAAAAAAAAAID///+n///////////wAQAAAAAAAAAAAAAAAMD/BwzgvwcAAAAAAAAAAAAAAAD////v/////////3/wAwAAAAAAAAAAAAAAAAD/Ax74fwcAAAAAAAAAAAAAAAD+/////////////z/AAQAAAAAAAAAAAAAAAAD+gf/8fwYAAAAAAAAAAAAAAAAc+f///////////x+AAwAAAAAAAAAAAAAAAAD+4f/8/w8AAAAAAAAAAAAAAAAAwP///////////x8AAAAAAAAAAAAAAAAAAAB+4P//3x8AAAAAAAAAAAAAAAAAwP///////////x8AAAAAAAAAAAAAAAAAAAD//////x8AAAAAAAAAAAAA+AH8/////////////58BAAAAAAAAAAAAAAAAAAD+/////wcAAAAAAAAAAAAA+H/8/////////////98DAAAAAAAAAAAAAAAAAAD+f9r//wcAAAAAAAAAAAAA+H/8//////////////8HAAAAAAAAAAAAAAAAAAD8/9f//w8AAAABAAAAAAAA/D/4//////////////8PAAAAAAAAAAAAAAAAAAD8/z///z8AAAABAAAAAAAA/j/w//////////////8PAAAAAAAAAAAAAAAAAAD4/3/g/z8AAAAAAAAAAAAA/j/g//////////////8fAAAAAAAAAAAAAAAAAAD4/z/g/z8AAAAAAAAAAAAA/j/g//////////////8bAAAAAAAAAAAAAAAAAAD8/x9g/38AADAAAAAAAAAY/z8A//////////////+TAAAAAAAAAAAAAAAAAAD8/w/4//8AADAAAAAAAAAe/78D///x///////////jAAAAAAAAAAAAAAAAAAD8/x/8//8BABwAAAAAAAAe/P/////x///////////jAAAAAAAAAAAAAAAAAAD4/z/+//8DABxgAAAAMAA+//////fA///////////jAAAAAAAAAAAAAAAAAAD4/7////8HAB5g/g8ANgA+/X////GP///////////jAQAAAAAAAAAAAAAAAADw//////8HAA74/w9gIAA8///tf/Cf///////////DcQAAAAAAAAAAAAAAAADw//////8HAA/8/wdgAAC8+//Rf/C////////////xPQIAAAAAAAAAAAAAAADA//////8PgAX+/wcAAAC8+//ff+C/P//////////8GwIAAAAAAAAAAAAAAADw//////9fgAH//388GACA9/9/foD/v//////////8A9gAAAAAAAAAAAAAABj8////////4wD////8eQCA9///fAD/3//////////4B8AAAAAAAAAAAAAAAHj/////////86P/////fwCA9////AD8n//////////4HwAAAAAAAAAAoAEAAPz/////////OfL/////fwDA5/9//ADwv//////////4PgAAAAAAAAAA+AMAAP7///////8PGPj//////wDA7/9/yADAn//////////5MAAAAAAAAAAA/QMAAP////////8PDPj//////wDAz/8fwACA3////////+97AAAAAAAAAAAA/18AAP7///////8HDP7//////wDA3/8HwAAA3v///////8l/AACAAAAAAAAA//8DAP////////8HAP///////wDA3/8BAAAAiP///////49/AACAAAAAAAAA//8DAP////////8HAP///////wDA//8AAAAA8P///////w/8AQAAAAAAAACA//8DAP////////8HDP///////wDA/x8AAAAA8P/////////5AwAAAAAAAACA//8HAPz///////8DHv///////wAA/AQAAAAA8P/////////gBwAAAAAAAAOA//8PAP////////8Avv///////wAAAAAAAAAA+P/////////hTx0gAAAAAADA//8PAP////////8B/v///////wEAAAAAAAAA+P/////////n7z8wAAAAAAD4////gf8B//////8B/v///////wEAAAAAAAAA/P///////////z8AAAAAAAD4////A/wB/v////8D/P///////wEAAAAAAAAA/P///////////x8AAAAAAAD4////A/AA+P////8H/P///////wEAAAAAAAAA8P///////////x+AHwAAAAD4////A/AAuP////8P/P///////wEAAAAAAAAAgP///////////x/g/wEAAAD8////AxgAgP////9//////////wEABwAAAAAAAP///////////3/g/wEAAAD8////BwwAAPD/////n////////wHGBwAAAAAAAP///////////3/w/wEAAAD8////BwYAAOD/////D/////////P/BwAAAAAAAP/////////////w/wMAAAD8////PwAAAOD/////H///////////AwAAAAAAgP///////////3/g/xsAAAD8/////wAAAMD/////B/7/////////BwAAAAAAgP/////////////g/z8AAAD4/////wAAAMD/////Af7/////////AwAAAAAAAD78///////////7/z8AAAD4/////wMAAAD///9/Afz/////////AwAAAAAAACAA/v///////////z8AAADw/////z8AAAD+//9/APj/////////AwAAAAAAAAAAAOD//////////z8AAADw/////38AAAD4/zccAPj/////////AQAAAAAAAAAAAOD//////////z8AAADw//////8BAAAA/H8AAOD/////////AQAAAAAAAAAAAOD//////////38AAADw//////8DAAAAgBsAAGB4+P//////AAAAAAAAAAAAAOD//////////38DAADg//////8DAAAAAAAAAAAA8P////9/AAAAAAAAAAAAAOD///////////8HAADg//////8BAAAAAAAAAAAA4P////8/AAAAAAAAAAAAAOD///////////83AADg//////8BAAAAAAAAAAAAAP////8fAAAAAAAAAAAAAMD//z/8//////9/AACA//////8AAAAAAAAAAAAAgP////8PAAAAAAAAAAAAAID//x/8//////n/AQCA//////8AAAAAAAAAAAAAgP////8fAAAAAAAAAAAAAAD//wf8////f/DnAQAA/v///38AAAAAAAAAAAAAgP////8PAAAAAAAAAAAAAAD//wf8/////8GAAQAA/v///z8AAAAAAAAAAAAAgP////8HAAAAAAAAAAAAAADw/wH4/////wGAAwAA/v///w8AAAAAAAAAAAAAgP////8DAAAAAAAAAAAAAADw/wP4/////wAAAwAA/v///w8AAAAAAAAAAAAAAP////8DAAAAAAAAAAAAAADg/wH4////fwAAAwAA/v///w8AAAAAAAAAAAAAAP7///8PAAAAAAAAAAAAAADg/AH8/////wAAAACA/////w8AAAAAAAAAAAAAAPz///8PAAAAAAAAAAAAAADgeAD4/////wAAAACA/////w8AAAAAAAAAAAAAAPz///8PAAAAAAAAAAAAAADgAAB+/////wAAAACA/////w8AAAAAAAAAAAAAAPz///8PgAEAAAAAAAAAAADgAAD+/////wAAAADA/////wMAAAAAAAAAAAAAAPj///8/wAEAAAAAAAAAAADABQD/////fwAAAADA/////wMAAAAAAAAAAAAAAPj///8/wAUAAAAAAAAAAACAH4D/////fwAAAADA/////wAAAAAAAAAAAAAAAPj///8/wAcAAAAAAAAAAAAYP4D/////fwAAAADw////DwAAAAAAAAAAAAAAAPj///9/wAMAAAAAAAAAAAB8fuD/////fwAAAADw////AgAAAAAAAAAAAAAAAPj///9//AcAAAAAAAAAAADwfOD/////fwAAAAD4////AAAAAAAAAAAAAAAAAPz///9/+AMAAAAAAAAAAADge+D/////fwAAAAD4////AAAAAAAAAAAAAAAAAPz///8/+AMAAAAAAAAAAACAf8D/+v//DwAAAAD8//8/AAAAAAAAAAAAAAAAAPz///8P+AcAAAAAAAAAAAAA/wE/0H//AQAAAAD+//8fAAAAAAAAAAAAAAAAAPz///8H8AMAAAAAAAAAAAAA/AcAMA48AAAAAAD///8fAAAAAAAAAAAAAAAAAP////8H+AMAAAAAAAAAAAAA/A8AFwAAAAAAAID///8DAAAAAAAAAAAAAAAAAP////8B+AcAAAAAAAAAAAAA8A/gBwAAAAAAAMD///8DAAAAAAAAAAAAAAAAAPz///8B8AcAAAAAAAAAAAAAwN/+AAAAAAAAAID//38AAABwAAAAAAAAAAAAAPj///8H8AMAAAAAAAAAAAAAAP7/AAAAAAAAAOD//wcAAAAAAAAAAAAAAAAAAPj///8PwAEAAAAAAAAAAAAAAMABAAAAAAAAAOD//wcAAAAAAAAAAAAAAAAAAPD///8PAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPD//wEAAAAAAAAAAAAAAAAAAPD///8HAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOD/DwAAAAAAAAAAAAAAAAAAAPD///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPj/AQAAAAAAAAAAAAAAAAAAAPD///8BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP7/AQAAAAAAAAAAAAAAAAAAAMD///8BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8/AAAAAAAAAAAAAAAAAAAAAMD///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAgP8HAAAAAAAAAAAAAAAAAAAAAMD//38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAgP8HAAAAAAAAAAAAAAAAAAAAAID//38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAwP8HAAAAAAAAAAAAAAAAAAAAAAD+/38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAwP8AAAAAAAAAAAAAAAAAAAAAAAD+/z8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA4D8AAAAAAAAAAAAAAAAAAAAAAAD8/x8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA4B8AAAAAAAAAAAAAAAAAAAAAAAD8/wMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwB/AAAAAAAAAAAAAAAAAAAAAAAD8BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/AAwAAAAAAAAAAAAAAAAAAAADwAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"};
+(function () {
+  // ================= world maps (1° land grid, row 0 = 89.5°N, col 0 = 179.5°W) =================
+  const GW = 360, GH = 180;
+  function decode(b64) { const s = atob(b64), g = new Uint8Array(GW * GH); for (let i = 0; i < g.length; i++) g[i] = (s.charCodeAt(i >> 3) >> (i & 7)) & 1; return g; }
+  const GEO = [
+    { id: "modern", name: "Today", gates: true, gate0: { drake: true, tasman: true, panama: false } },
+    { id: "eocene", name: "Eocene (~40 Ma)", gates: true, gate0: { drake: false, tasman: false, panama: true } },
+    { id: "pangaea", name: "Pangaea (~250 Ma)", gates: false },
+    { id: "gondwana", name: "Supercontinent over the South Pole (~300 Ma)", gates: false },
+    { id: "cryo", name: "Tropical continents (~720 Ma)", gates: false },
+    { id: "water", name: "Water world (no land)", gates: false },
+  ];
+  GEO.forEach(g => g.grid = GEO_DATA[g.id] ? decode(GEO_DATA[g.id]) : new Uint8Array(GW * GH));
+  // gateway areas: cells set to ocean when open, land when closed
+  const box = (lat0, lat1, lon0, lon1) => { const out = []; for (let r = 0; r < GH; r++) { const la = 89.5 - r; if (la < lat0 || la > lat1) continue; for (let c = 0; c < GW; c++) { const lo = -179.5 + c; if (lo >= lon0 && lo <= lon1) out.push(r * GW + c); } } return out; };
+  const GATES = {
+    drake: { name: "Drake Passage", cells: box(-63, -56, -68, -56), at: [-59.5, -62], openMeans: "open" },
+    tasman: { name: "Tasman Gateway", cells: box(-66, -44, 141, 149), at: [-55, 145], openMeans: "open" },
+    panama: { name: "Central American Seaway", cells: box(7, 10, -84, -76), at: [8.5, -80], openMeans: "open" },
+  };
+  const gateKey = gs => gs ? (gs.drake ? "D" : "d") + (gs.tasman ? "T" : "t") + (gs.panama ? "P" : "p") : "-";
+  function effGrid(gs) {
+    const g = Uint8Array.from(baseGrid);
+    if (geoGates && gs) for (const k in GATES) GATES[k].cells.forEach(i => g[i] = gs[k] ? 0 : 1);
+    return g;
+  }
+
+  // ================= model (energy balance, 2° bands) =================
+  const NB = 90, AREA2PI = 2 * Math.PI * 6.371e6 ** 2;
+  const PAR = { S0: 1361, A: 210, B: 1.9, D: 0.5, aOcean: 0.27, aLand: 0.34, zen: 0.078, Tc: -10, Tw: 1.5, Coc: 10, Cland: 1, RING: 0.8, PANAMA: 1.12 };
+  const latE = Array.from({ length: NB + 1 }, (_, i) => -90 + 2 * i);
+  const xE = latE.map(l => Math.sin(l * Math.PI / 180));
+  const latC = Array.from({ length: NB }, (_, i) => -89 + 2 * i);
+  const xC = latC.map(l => Math.sin(l * Math.PI / 180));
+  const dx = latC.map((_, i) => xE[i + 1] - xE[i]);
+  const P2 = x => (3 * x * x - 1) / 2;
+  const sIns = xC.map(x => 1 - 0.482 * P2(x));
+  const iceOf = T => 0.5 * (1 - Math.tanh((T - PAR.Tc) / PAR.Tw));
+
+  // what the climate model needs from a map: land per band, and whether the gateways are open
+  let worldCache = new Map();
+  function world(gs) {
+    const key = gateKey(gs); if (worldCache.has(key)) return worldCache.get(key);
+    const g = effGrid(gs);
+    const land = latC.map((_, i) => { const r1 = 179 - 2 * i, r0 = r1 - 1; let s = 0; for (let c = 0; c < GW; c++) s += g[r0 * GW + c] + g[r1 * GW + c]; return s / (2 * GW); });
+    // Southern Ocean ring: an all-ocean latitude between 44 and 66°S, with land at the pole for the current to isolate
+    let ring = false, polar = 0, cap = 0;
+    for (let r = 0; r < GH; r++) { const la = 89.5 - r; if (la < -66) { const w = Math.cos(la * Math.PI / 180); for (let c = 0; c < GW; c++) { cap += w; polar += w * g[r * GW + c]; } }
+      if (la <= -44 && la >= -66) { let any = false; for (let c = 0; c < GW; c++) if (g[r * GW + c]) { any = true; break; } if (!any) ring = true; } }
+    let pl = 0; GATES.panama.cells.forEach(i => pl += g[i]);
+    const panamaClosed = geoGates && pl / GATES.panama.cells.length > 0.5;
+    const w = { grid: g, land, ring: ring && polar > 0.3 * cap, panamaClosed };
+    worldCache.set(key, w); return w;
+  }
+
+  function setup(s) {
+    const w = world(s.gates);
+    const k = latE.map((l, e) => {
+      if (e === 0 || e === NB) return 0;
+      let m = s.trans;
+      if (w.ring && l <= -50 && l >= -70) m *= PAR.RING;
+      if (w.panamaClosed && l >= 20 && l <= 65) m *= PAR.PANAMA;
+      return PAR.D * m * (1 - xE[e] ** 2) / (xC[e] - xC[e - 1]);
+    });
+    const C = w.land.map(f => f * PAR.Cland + (1 - f) * PAR.Coc);
+    const afree = w.land.map((f, i) => f * PAR.aLand + (1 - f) * PAR.aOcean + PAR.zen * P2(xC[i]));
+    const aice = xC.map(x => s.iceA + PAR.zen * P2(x));
+    return { k, C, Q: PAR.S0 / 4 * s.sol, F: 5.35 * Math.log(s.co2 / 280), afree, aice, w };
+  }
+  const albedo = (st, i, T) => { const f = iceOf(T); return st.afree[i] * (1 - f) + st.aice[i] * f; };
+  const A_ = new Float64Array(NB), B_ = new Float64Array(NB), C_ = new Float64Array(NB), D_ = new Float64Array(NB);
+  function step(st, T, dt) {   // implicit diffusion + cooling, explicit albedo
+    for (let i = 0; i < NB; i++) {
+      const kl = st.k[i] / dx[i], ku = st.k[i + 1] / dx[i];
+      A_[i] = -kl; C_[i] = -ku; B_[i] = st.C[i] / dt + PAR.B + kl + ku;
+      D_[i] = st.C[i] / dt * T[i] + st.Q * sIns[i] * (1 - albedo(st, i, T[i])) - PAR.A + st.F;
+    }
+    for (let i = 1; i < NB; i++) { const w = A_[i] / B_[i - 1]; B_[i] -= w * C_[i - 1]; D_[i] -= w * D_[i - 1]; }
+    const out = new Float64Array(NB); out[NB - 1] = D_[NB - 1] / B_[NB - 1];
+    for (let i = NB - 2; i >= 0; i--) out[i] = (D_[i] - C_[i] * out[i + 1]) / B_[i];
+    return out;
+  }
+  function settle(s, T0, yrs, dt) { const st = setup(s); let T = Float64Array.from(T0); for (let n = 0; n < yrs / dt; n++) T = step(st, T, dt); return T; }
+  function stats(s, T) {
+    const st = setup(s); let g = 0, ice = 0, refl = 0, inc = 0;
+    const asr = new Float64Array(NB), olr = new Float64Array(NB);
+    for (let i = 0; i < NB; i++) {
+      const w = dx[i] / 2, al = albedo(st, i, T[i]);
+      g += w * T[i]; ice += w * iceOf(T[i]); refl += w * sIns[i] * al; inc += w * sIns[i];
+      asr[i] = st.Q * sIns[i] * (1 - al); olr[i] = PAR.A + PAR.B * T[i] - st.F;
+    }
+    const H = latE.map((l, e) => (e === 0 || e === NB) ? 0 : -AREA2PI * st.k[e] * (T[e] - T[e - 1]) / 1e15);
+    const edge = hemi => {
+      const idx = hemi > 0 ? [...Array(45).keys()].map(j => 45 + j) : [...Array(45).keys()].map(j => 44 - j);
+      if (T[idx[0]] < PAR.Tc) return 0;
+      for (let j = 1; j < idx.length; j++) { const a = T[idx[j - 1]], b = T[idx[j]]; if (b < PAR.Tc) { const f = (a - PAR.Tc) / (a - b); return Math.abs(latC[idx[j - 1]] + f * (latC[idx[j]] - latC[idx[j - 1]])); } }
+      return null;
+    };
+    return { g, ice, alb: refl / inc, asr, olr, H, edgeN: edge(1), edgeS: edge(-1), ring: st.w.ring, panamaClosed: st.w.panamaClosed };
+  }
+
+  // ================= scenarios =================
+  const G_TODAY = { drake: true, tasman: true, panama: false };
+  const NOW = { co2: 280, sol: 1, trans: 1, iceA: 0.62, gates: G_TODAY };
+  const CRYO = { ...NOW, sol: 0.94, gates: null };
+  const G_EOC = { drake: false, tasman: false, panama: true };
+  const EOC = { ...NOW, co2: 1000, gates: G_EOC };
+  const SCEN = [
+    { grp: "Today" },
+    { name: "Modern Earth", geo: "modern", start: NOW, after: NOW },
+    { name: "Modern Earth, double CO₂", geo: "modern", start: NOW, after: { ...NOW, co2: 560 } },
+    { name: "Weaker heat transport", geo: "modern", start: NOW, after: { ...NOW, trans: 0.3 } },
+    { grp: "Snowball Earth (~720–635 Ma)" },
+    { name: "Low-latitude continents freeze", geo: "cryo", start: { ...CRYO, co2: 900 }, after: { ...CRYO, co2: 300 } },
+    { name: "Same CO₂ drop, polar continent", geo: "gondwana", start: { ...CRYO, co2: 900 }, after: { ...CRYO, co2: 300 } },
+    { name: "Escape: CO₂ only", geo: "cryo", frozen: true, start: { ...CRYO, co2: 230 }, after: { ...CRYO, co2: 100000 } },
+    { name: "Escape: CO₂ + dusty ice", geo: "cryo", frozen: true, start: { ...CRYO, co2: 230 }, after: { ...CRYO, co2: 100000, iceA: 0.45 } },
+    { grp: "Cenozoic gateways" },
+    { name: "Open Southern Ocean gateways (~34 Ma)", geo: "eocene", start: EOC, after: { ...EOC, gates: { ...G_EOC, drake: true, tasman: true } } },
+    { name: "Gateways open + CO₂ falls (~34 Ma)", geo: "eocene", start: EOC, after: { ...EOC, co2: 560, gates: { ...G_EOC, drake: true, tasman: true } } },
+    { name: "Close the Panama seaway (~3 Ma)", geo: "modern", start: { ...NOW, co2: 400, gates: { ...G_TODAY, panama: true } }, after: { ...NOW, co2: 400 } },
+  ];
+
+  // ================= state =================
+  const $ = id => document.getElementById(id);
+  const CO2LO = Math.log(100), CO2HI = Math.log(300000);
+  const sToCO2 = v => { const p = Math.exp(CO2LO + (CO2HI - CO2LO) * v / 1000); const m = Math.pow(10, Math.floor(Math.log10(p)) - 1); return Math.round(p / m) * m; };
+  const co2ToS = p => Math.round(1000 * (Math.log(p) - CO2LO) / (CO2HI - CO2LO));
+  let baseGrid = GEO[0].grid.slice(), geoId = "modern", geoGates = true;
+  let startS = { ...NOW }, startT = null, startFrozen = false;
+  let after = { ...NOW };
+  let current = null, pinned = null, hyst = null, pinnedHyst = null;
+  let brush = 1;
+
+  const presetBox = $("presets");
+  SCEN.forEach((sc, i) => {
+    if (sc.grp) { const d = document.createElement("div"); d.className = "grp"; d.textContent = sc.grp; presetBox.appendChild(d); return; }
+    const b = document.createElement("button"); b.type = "button"; b.textContent = sc.name; b.id = "scen" + i; b.dataset.i = i;
+    b.addEventListener("click", () => { applyScenario(sc); markScen(i); });
+    presetBox.appendChild(b);
+  });
+  function markScen(i) { presetBox.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.i === i))); }
+  GEO.forEach(g => { const o = document.createElement("option"); o.value = g.id; o.textContent = g.name; $("geo").appendChild(o); });
+  const custom = document.createElement("option"); custom.value = "custom"; custom.textContent = "Your own drawing"; custom.hidden = true; $("geo").appendChild(custom);
+
+  function loadGeo(id) {
+    const g = GEO.find(x => x.id === id); baseGrid = g.grid.slice(); geoId = g.id; geoGates = g.gates; worldCache = new Map();
+    return g;
+  }
+  function applyScenario(sc) {
+    loadGeo(sc.geo);
+    startS = { ...sc.start }; startFrozen = !!sc.frozen; startT = null;
+    after = { ...sc.after }; syncControls(); recompute(true);
+  }
+  function syncControls() {
+    $("geo").value = geoId; custom.hidden = geoId !== "custom";
+    $("co2").value = co2ToS(after.co2); $("sol").value = after.sol; $("trans").value = after.trans; $("iceA").value = after.iceA;
+  }
+
+  // ================= run =================
+  function spinStart() { startT = settle(startS, startT || new Float64Array(NB).fill(startFrozen ? -50 : 25), 1500, 1); }
+  function run() {
+    const len = +$("runLen").value, pre = 50;
+    if (!startT) spinStart();
+    const dt = len <= 300 ? 0.25 : 0.5, nPre = Math.round(pre / dt), n = nPre + Math.round(len / dt);
+    const stB = setup(startS), stA = setup(after);
+    const t = new Float64Array(n + 1), gT = new Float64Array(n + 1), ic = new Float64Array(n + 1);
+    let T = Float64Array.from(startT);
+    for (let i = 0; i <= n; i++) {
+      let g = 0, ice = 0; for (let j = 0; j < NB; j++) { g += dx[j] / 2 * T[j]; ice += dx[j] / 2 * iceOf(T[j]); }
+      t[i] = (i - nPre) * dt; gT[i] = g; ic[i] = 100 * ice;
+      if (i < n) T = step(i < nPre ? stB : stA, T, dt);
+    }
+    const endT = T, s0 = stats(startS, startT), s1 = stats(after, endT);
+    const sEq = stats(after, settle(after, endT, 2000, 2));
+    return { t, gT, ic, startT: Float64Array.from(startT), endT, s0, s1, sEq, len };
+  }
+  const HY_CO2 = []; for (let e = 2; e <= Math.log10(300000) + 1e-9; e += 0.08) HY_CO2.push(Math.pow(10, e));
+  function hysteresis() {
+    const down = [], up = [];
+    let T = new Float64Array(NB).fill(30);
+    for (let k = HY_CO2.length - 1; k >= 0; k--) { const s = { ...after, co2: HY_CO2[k] }; T = settle(s, T, 400, 1); down[k] = stats(s, T); }
+    T = new Float64Array(NB).fill(-60);
+    for (let k = 0; k < HY_CO2.length; k++) { const s = { ...after, co2: HY_CO2[k] }; T = settle(s, T, 400, 1); up[k] = stats(s, T); }
+    let freeze = null, thaw = null;
+    for (let k = HY_CO2.length - 1; k >= 0; k--) if (down[k].ice > 0.95) { freeze = k + 1 < HY_CO2.length ? HY_CO2[k + 1] : HY_CO2[k]; break; }
+    for (let k = 0; k < HY_CO2.length; k++) if (up[k].ice < 0.95) { thaw = HY_CO2[k]; break; }
+    return { down: down.map(d => d.g), up: up.map(d => d.g), freeze, thaw, alwaysFrozen: down[HY_CO2.length - 1].ice > 0.95 };
+  }
+
+  // ================= formatting & readouts =================
+  const fmtT = T => (T < 0 ? "−" : "") + Math.abs(T).toFixed(1);
+  const fmtP = p => p >= 10000 ? Math.round(p / 1000).toLocaleString() + ",000" : p >= 1000 ? (Math.round(p / 10) * 10).toLocaleString() : Math.round(p).toString();
+  const fmtEdge = (e, h) => e == null ? "none " + h : e === 0 ? "equator" : Math.round(e) + "°" + h;
+  const same = (a, b) => Math.abs(a - b) < 1e-9;
+  function stateOf(s) { return s.ice > 0.95 ? ["snow", "Snowball Earth"] : s.edgeN == null && s.edgeS == null ? ["warm", "Ice-free"] : ["caps", "Ice caps"]; }
+
+  function readouts() {
+    const c = current, s = c.s1;
+    $("gT").textContent = fmtT(s.g) + " °C";
+    $("gTs").textContent = "was " + fmtT(c.s0.g) + " °C at start";
+    $("iceC").textContent = Math.round(s.ice * 100) + "%";
+    $("iceCs").textContent = s.edgeN === 0 && s.edgeS === 0 ? "ice reaches the equator" : s.edgeN == null && s.edgeS == null ? "no ice anywhere" : "ice edge " + fmtEdge(s.edgeN, "N") + " / " + fmtEdge(s.edgeS, "S");
+    $("alb").textContent = Math.round(s.alb * 100) + "%";
+    const T = c.endT; $("dT").textContent = fmtT(T[NB - 1]).replace(".0", "") + " / " + fmtT(T[0]).replace(".0", "");
+    $("dTs").textContent = "°C · equator " + fmtT((T[44] + T[45]) / 2) + " °C";
+    const [cls, txt] = stateOf(s); $("pill").className = "pill " + cls; $("pill").textContent = txt;
+    const eq = c.sEq, moving = Math.abs(eq.g - s.g) > 0.5;
+    $("statusText").textContent = moving ? `Still changing at the end of the run. In balance it would settle near ${fmtT(eq.g)} °C (${stateOf(eq)[1].toLowerCase()}).` : `Settled by the end of the run.`;
+    const L = world(after.gates).land; let tot = 0, trop = 0; for (let i = 0; i < NB; i++) { tot += L[i] * dx[i] / 2; if (Math.abs(latC[i]) < 30) trop += L[i] * dx[i] / 2; }
+    $("landStats").textContent = `Land: ${Math.round(tot * 100)}% of the surface, ${tot > 0 ? Math.round(100 * trop / tot) : 0}% of it in the tropics`;
+    const pair = (a, b, f) => same(a, b) ? f(b) : `${f(a)} → ${f(b)}`;
+    const mark = (el, a, b) => el.classList.toggle("changed", !same(a, b));
+    $("co2Out").textContent = pair(startS.co2, after.co2, v => fmtP(v) + " ppm"); mark($("co2Out"), startS.co2, after.co2);
+    $("solOut").textContent = pair(startS.sol, after.sol, v => Math.round(v * 1000) / 10 + "%"); mark($("solOut"), startS.sol, after.sol);
+    $("transOut").textContent = pair(startS.trans, after.trans, v => v.toFixed(2) + "×"); mark($("transOut"), startS.trans, after.trans);
+    $("iceAOut").textContent = pair(startS.iceA, after.iceA, v => v.toFixed(2)); mark($("iceAOut"), startS.iceA, after.iceA);
+    // gateways
+    const oc = v => v ? "open" : "closed";
+    let html = "";
+    if (geoGates && after.gates) {
+      for (const k in GATES) { const a = startS.gates ? startS.gates[k] : after.gates[k], b = after.gates[k];
+        html += `<div class="gate${a !== b ? " changed" : ""}"><span>${GATES[k].name}</span><b>${a === b ? oc(b) : oc(a) + " → " + oc(b)}</b></div>`; }
+    } else html = `<div class="gate"><span>No modern gateways on this map.</span></div>`;
+    const r0 = c.s0.ring, r1 = c.s1.ring, p0 = c.s0.panamaClosed, p1 = c.s1.panamaClosed;
+    const yes = v => v ? "yes" : "no";
+    html += `<div class="gate${r0 !== r1 ? " changed" : ""}"><span>Current circles the South Pole</span><b>${r0 === r1 ? yes(r1) : yes(r0) + " → " + yes(r1)}</b></div>`;
+    if (geoGates) html += `<div class="gate${p0 !== p1 ? " changed" : ""}"><span>Strong Gulf Stream</span><b>${p0 === p1 ? yes(p1) : yes(p0) + " → " + yes(p1)}</b></div>`;
+    $("gateList").innerHTML = html;
+  }
+  function hyCaption() {
+    const h = hyst; let txt;
+    if (h.alwaysFrozen) txt = "With these settings the planet freezes even at 300,000 ppm CO₂.";
+    else if (h.freeze == null && h.thaw != null && h.thaw <= HY_CO2[0] * 1.01) txt = "With these settings there is only one climate at every CO₂ level: no snowball on this chart.";
+    else if (h.freeze == null) txt = `No snowball from a warm start on this chart. A frozen planet ${h.thaw ? `thaws above about ${fmtP(h.thaw)} ppm` : "stays frozen even at 300,000 ppm"}.`;
+    else txt = `From a warm start, the planet <b>freezes below about ${fmtP(h.freeze)} ppm</b>. Once frozen, it <b>${h.thaw ? `only thaws above about ${fmtP(h.thaw)} ppm` : "stays frozen even at 300,000 ppm"}</b>. Between those, the same CO₂ can give a warm or a frozen planet, depending on where it started.`;
+    $("hyCap").innerHTML = txt + " Uses the after-event settings for everything except CO₂. The dot is where this run ended.";
+  }
+
+  // ================= update scheduling =================
+  let raf = 0, hyTimer = 0;
+  function recompute(respin, skipHy) {
+    if (respin) { startT = null; worldCache = new Map(); }
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => { current = run(); readouts(); drawAll(); });
+    if (skipHy) return;
+    clearTimeout(hyTimer); hyTimer = setTimeout(() => { hyst = hysteresis(); hyCaption(); drawHy(); }, 160);
+  }
+  const userChange = () => { markScen(-1); recompute(false); };
+  $("co2").addEventListener("input", () => { after.co2 = sToCO2(+$("co2").value); userChange(); });
+  $("sol").addEventListener("input", () => { after.sol = +$("sol").value; userChange(); });
+  $("trans").addEventListener("input", () => { after.trans = +$("trans").value; userChange(); });
+  $("iceA").addEventListener("input", () => { after.iceA = +$("iceA").value; userChange(); });
+  $("runLen").addEventListener("change", () => recompute(false));
+  $("geo").addEventListener("change", () => {
+    const g = GEO.find(x => x.id === $("geo").value); if (!g) return; loadGeo(g.id); custom.hidden = true; markScen(-1);
+    const gs = g.gates ? { ...g.gate0 } : null; startS = { ...startS, gates: gs }; after = { ...after, gates: gs }; recompute(true);
+  });
+  $("startHere").addEventListener("click", () => { if (!current) return; startS = { ...after }; startT = Float64Array.from(current.endT); markScen(-1); recompute(false); });
+  $("pin").addEventListener("click", () => { pinned = current; pinnedHyst = hyst; $("unpin").hidden = false; document.querySelectorAll(".ghostkey").forEach(e => e.hidden = false); drawAll(); drawHy(); });
+  $("unpin").addEventListener("click", () => { pinned = null; pinnedHyst = null; $("unpin").hidden = true; document.querySelectorAll(".ghostkey").forEach(e => e.hidden = true); drawAll(); drawHy(); });
+  [["brushLand", 1], ["brushSea", 0]].forEach(([id, v]) => $(id).addEventListener("click", () => { brush = v; $("brushLand").setAttribute("aria-pressed", String(v === 1)); $("brushSea").setAttribute("aria-pressed", String(v === 0)); }));
+
+  // ================= drawing helpers =================
+  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  function prep(canvas) {
+    const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return null;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    return { g, w, h };
+  }
+  function niceTicks(lo, hi, count) {
+    const span = hi - lo || 1, raw = span / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map(s => s * mag).find(s => span / s <= count) || 10 * mag;
+    const out = []; for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10));
+    return out;
+  }
+  const stepOut = (lo, hi, base, stepSize) => [Math.min(base[0], Math.floor(lo / stepSize) * stepSize), Math.max(base[1], Math.ceil(hi / stepSize) * stepSize)];
+  const LATTICKS = [-60, -30, 0, 30, 60].map(l => [Math.sin(l * Math.PI / 180), l === 0 ? "EQ" : Math.abs(l) + (l < 0 ? "S" : "N")]);
+
+  function chart(canvas, o) {
+    const c = prep(canvas); if (!c) return; const { g, w, h } = c;
+    const L = 48, R = 12, Tp = 10, B = 26, pw = w - L - R, ph = h - Tp - B;
+    const [x0, x1] = o.xRange, [lo, hi] = o.yRange;
+    const X = v => L + pw * (v - x0) / (x1 - x0), Y = v => Tp + ph * (1 - (v - lo) / (hi - lo));
+    g.font = `11px ${css("--font-data")}`;
+    g.strokeStyle = css("--grid"); g.fillStyle = css("--muted"); g.lineWidth = 1; g.textAlign = "right"; g.textBaseline = "middle";
+    niceTicks(lo, hi, o.yCount || 4).forEach(v => { const y = Math.round(Y(v)) + 0.5; g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke(); g.fillText(o.yFmt(v), L - 6, y); });
+    g.textBaseline = "top";
+    o.xTicks.forEach(([v, lab], k) => { const last = k === o.xTicks.length - 1 && Math.abs(X(v) - (L + pw)) < 2, first = k === 0 && Math.abs(X(v) - L) < 2; g.textAlign = last ? "right" : first ? "left" : "center"; g.fillText(lab, last ? L + pw : X(v), Tp + ph + 8); });
+    g.strokeStyle = css("--line"); g.beginPath(); g.moveTo(L, Tp + ph + 0.5); g.lineTo(L + pw, Tp + ph + 0.5); g.stroke();
+    g.save(); g.beginPath(); g.rect(L, Tp, pw, ph); g.clip();
+    if (o.before != null) { g.fillStyle = css("--grid"); g.globalAlpha = 0.7; g.fillRect(L, Tp, X(o.before) - L, ph); g.globalAlpha = 1;
+      g.strokeStyle = css("--event"); g.lineWidth = 1.5; g.beginPath(); g.moveTo(Math.round(X(o.before)) + 0.5, Tp); g.lineTo(Math.round(X(o.before)) + 0.5, Tp + ph); g.stroke(); }
+    if (o.zero) { g.strokeStyle = css("--muted"); g.lineWidth = 1; g.beginPath(); g.moveTo(L, Y(0)); g.lineTo(L + pw, Y(0)); g.stroke(); }
+    if (o.band) { const [a, b] = o.band; g.beginPath(); for (let i = 0; i < a.x.length; i++) g.lineTo(X(a.x[i]), Y(a.y[i])); for (let i = b.x.length - 1; i >= 0; i--) g.lineTo(X(b.x[i]), Y(b.y[i])); g.closePath(); g.globalAlpha = 0.13; g.fillStyle = css("--ink"); g.fill(); g.globalAlpha = 1; }
+    (o.hlines || []).forEach(hl => { g.setLineDash([5, 4]); g.strokeStyle = css(hl.color); g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(hl.from ?? x0), Y(hl.y)); g.lineTo(L + pw, Y(hl.y)); g.stroke(); g.setLineDash([]); });
+    o.series.forEach(s => {
+      g.strokeStyle = css(s.color); g.lineWidth = s.width || 2.5; g.setLineDash(s.dash ? [6, 4] : []);
+      g.beginPath(); for (let i = 0; i < s.y.length; i++) { const x = X(s.x[i]), y = Y(Math.max(lo - 50, Math.min(hi + 50, s.y[i]))); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+    });
+    g.setLineDash([]);
+    (o.dots || []).forEach(d => { g.fillStyle = css(d.color); g.beginPath(); g.arc(X(d.x), Y(d.y), d.r || 4, 0, 7); g.fill(); if (d.ring) { g.strokeStyle = css("--panel"); g.lineWidth = 2; g.stroke(); } });
+    g.restore();
+  }
+
+  // ---- map: equirectangular, 1° cells ----
+  const mapCanvas = $("map"), off = document.createElement("canvas"); off.width = GW; off.height = GH;
+  const hexRGB = h => { const c = document.createElement("canvas").getContext("2d"); c.fillStyle = h; const v = c.fillStyle; if (v[0] === "#") return [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)); return v.match(/\d+/g).slice(0, 3).map(Number); };
+  const gatePx = (k, w, h) => [(GATES[k].at[1] + 180) / 360 * w, (90 - GATES[k].at[0]) / 180 * h];
+  function drawMap() {
+    const c = prep(mapCanvas); if (!c || !current) return; const { g, w, h } = c;
+    const grid = world(after.gates).grid, T = current.endT;
+    const land = hexRGB(css("--land")), sea = hexRGB(css("--ocean")), ice = hexRGB(css("--ice"));
+    const ox = off.getContext("2d"), img = ox.createImageData(GW, GH);
+    for (let r = 0; r < GH; r++) {
+      const band = Math.min(NB - 1, Math.floor((89.5 - r + 90) / 2)), a = Math.min(1, iceOf(T[band])) * 0.85;
+      for (let q = 0; q < GW; q++) { const i = r * GW + q, base = grid[i] ? land : sea, o = 4 * i;
+        for (let k = 0; k < 3; k++) img.data[o + k] = Math.round(base[k] * (1 - a) + ice[k] * a); img.data[o + 3] = 255; }
+    }
+    ox.putImageData(img, 0, 0);
+    g.imageSmoothingEnabled = false; g.drawImage(off, 0, 0, w, h);
+    // start ice edges
+    const s0 = current.s0; g.setLineDash([6, 4]); g.strokeStyle = css("--event"); g.lineWidth = 1.5;
+    [[s0.edgeN, 1], [s0.edgeS, -1]].forEach(([e, sg]) => { if (e == null) return; const y = (90 - sg * e) / 180 * h; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); });
+    g.setLineDash([]);
+    // latitude labels
+    g.font = `11px ${css("--font-data")}`; g.textBaseline = "middle"; g.textAlign = "left";
+    [-60, -30, 0, 30, 60].forEach(l => { const y = (90 - l) / 180 * h; g.strokeStyle = "rgba(255,255,255,0.3)"; g.lineWidth = 1; g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(w, y + 0.5); g.stroke();
+      const lab = l === 0 ? "EQ" : Math.abs(l) + "°" + (l < 0 ? "S" : "N"); g.fillStyle = "rgba(0,0,0,0.55)"; g.fillRect(4, y - 8, g.measureText(lab).width + 8, 16); g.fillStyle = "#fff"; g.fillText(lab, 8, y); });
+    // gateway markers
+    if (geoGates && after.gates) for (const k in GATES) {
+      const [x, y] = gatePx(k, w, h), open = after.gates[k], rad = Math.max(9, w / 70);
+      g.beginPath(); g.arc(x, y, rad, 0, 7); g.fillStyle = open ? css("--ocean") : css("--land"); g.fill();
+      g.lineWidth = 2.5; g.strokeStyle = "#fff"; g.stroke();
+      g.beginPath(); g.arc(x, y, rad + 3, 0, 7); g.lineWidth = 1; g.strokeStyle = "rgba(0,0,0,0.6)"; g.stroke();
+      const lab = GATES[k].name.replace("Central American Seaway", "Panama") + ": " + (open ? "open" : "closed");
+      g.font = `600 11px ${css("--font-body")}`; const tw = g.measureText(lab).width;
+      let lx = x + rad + 6; if (lx + tw + 8 > w) lx = x - rad - 6 - tw - 8;
+      g.fillStyle = "rgba(0,0,0,0.65)"; g.fillRect(lx, y - 9, tw + 8, 18); g.fillStyle = "#fff"; g.fillText(lab, lx + 4, y);
+    }
+  }
+
+  function drawAll() {
+    if (!current) return;
+    drawMap();
+    const c = current, P = pinned;
+    const latX = Array.from(xC);
+    let lo = Infinity, hi = -Infinity; [c.startT, c.endT, P && P.endT].forEach(a => a && a.forEach(v => { lo = Math.min(lo, v); hi = Math.max(hi, v); }));
+    chart($("cLat"), { xRange: [-1, 1], xTicks: LATTICKS, yRange: stepOut(lo, hi, [-40, 40], 20), yFmt: v => fmtT(v).replace(".0", ""),
+      hlines: [{ y: PAR.Tc, color: "--cold" }],
+      series: [...(P ? [{ x: latX, y: P.endT, color: "--ghost", dash: true, width: 2 }] : []), { x: latX, y: c.startT, color: "--muted", dash: true, width: 1.8 }, { x: latX, y: c.endT, color: "--temp" }] });
+    let ehi = 0, elo = 0; for (let i = 0; i < NB; i++) { ehi = Math.max(ehi, c.s1.asr[i], c.s1.olr[i]); elo = Math.min(elo, c.s1.olr[i]); }
+    const asr = { x: latX, y: Array.from(c.s1.asr), color: "--sun" }, olr = { x: latX, y: Array.from(c.s1.olr), color: "--olr" };
+    chart($("cEn"), { xRange: [-1, 1], xTicks: LATTICKS, yRange: stepOut(elo, ehi, [0, 350], 50), yFmt: v => String(v), series: [olr, asr], band: [asr, olr] });
+    const xEa = Array.from(xE);
+    let hm = 0; [c.s0.H, c.s1.H, P && P.s1.H].forEach(a => a && a.forEach(v => { hm = Math.max(hm, Math.abs(v)); }));
+    const hr = Math.max(6, Math.ceil(hm / 2) * 2);
+    chart($("cH"), { xRange: [-1, 1], xTicks: LATTICKS, yRange: [-hr, hr], yFmt: v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v), zero: true,
+      series: [...(P ? [{ x: xEa, y: P.s1.H, color: "--ghost", dash: true, width: 2 }] : []), { x: xEa, y: c.s0.H, color: "--muted", dash: true, width: 1.8 }, { x: xEa, y: c.s1.H, color: "--accent" }] });
+    const tTicks = niceTicks(-50, c.len, 6).map(v => [v, v === 0 ? "event" : (v > 0 ? "+" : "−") + Math.abs(v)]);
+    tTicks.push([c.len, "+" + c.len.toLocaleString() + " yr"]);
+    const tt = tTicks.filter((tk, k) => k === tTicks.length - 1 || Math.abs(tk[0] - c.len) > c.len * 0.08);
+    const ghostOK = P && P.len === c.len;
+    let tlo = Infinity, thi = -Infinity; [c.gT, ghostOK && P.gT].forEach(a => a && a.forEach(v => { tlo = Math.min(tlo, v); thi = Math.max(thi, v); })); tlo = Math.min(tlo, c.sEq.g); thi = Math.max(thi, c.sEq.g);
+    chart($("cT"), { xRange: [-50, c.len], xTicks: tt, before: 0, yRange: stepOut(tlo, thi, [0, 25], 10), yFmt: v => fmtT(v).replace(".0", ""),
+      hlines: [{ y: c.sEq.g, color: "--accent", from: 0 }],
+      series: [...(ghostOK ? [{ x: P.t, y: P.gT, color: "--ghost", dash: true, width: 2 }] : []), { x: c.t, y: c.gT, color: "--temp" }],
+      dots: [{ x: c.len, y: c.gT[c.gT.length - 1], color: "--temp", r: 3.5 }] });
+    chart($("cI"), { xRange: [-50, c.len], xTicks: tt, before: 0, yRange: [0, 100], yFmt: v => v + "%",
+      series: [...(ghostOK ? [{ x: P.t, y: P.ic, color: "--ghost", dash: true, width: 2 }] : []), { x: c.t, y: c.ic, color: "--cold" }],
+      dots: [{ x: c.len, y: c.ic[c.ic.length - 1], color: "--cold", r: 3.5 }] });
+  }
+
+  function drawHy() {
+    if (!hyst || !current) return;
+    const lx = HY_CO2.map(p => Math.log10(p)), h = hyst, Ph = pinnedHyst;
+    let lo = Infinity, hi = -Infinity; [h.down, h.up, Ph && Ph.down, Ph && Ph.up].forEach(a => a && a.forEach(v => { lo = Math.min(lo, v); hi = Math.max(hi, v); }));
+    const ticks = [[2, "100"], [Math.log10(280), "280"], [3, "1,000"], [4, "10,000"], [5, "100,000 ppm"]];
+    const gs = Ph ? [{ x: lx, y: Ph.down, color: "--ghost", dash: true, width: 2 }, { x: lx, y: Ph.up, color: "--ghost", dash: true, width: 2 }] : [];
+    const endC = Math.log10(Math.max(100, Math.min(300000, after.co2)));
+    chart($("cHy"), { xRange: [2, Math.log10(300000)], xTicks: ticks, yRange: stepOut(lo, hi, [-60, 40], 20), yFmt: v => fmtT(v).replace(".0", ""),
+      band: [{ x: lx, y: h.down }, { x: lx, y: h.up }],
+      series: [...gs, { x: lx, y: h.up, color: "--cold" }, { x: lx, y: h.down, color: "--temp" }],
+      dots: [{ x: endC, y: current.s1.g, color: "--ink", r: 5, ring: true }] });
+  }
+
+  let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { drawAll(); drawHy(); }, 80); });
+  const redraw = () => { drawAll(); drawHy(); };
+  try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw); } catch (e) {}
+  new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+  // ================= map interaction: click a gateway, or drag to draw land / ocean =================
+  let painting = false;
+  function hitGate(ev) {
+    if (!geoGates || !after.gates) return null;
+    const r = mapCanvas.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, rad = Math.max(9, r.width / 70) + 6;
+    for (const k in GATES) { const [gx, gy] = gatePx(k, r.width, r.height); if (Math.hypot(x - gx, y - gy) <= rad) return k; }
+    return null;
+  }
+  function paint(ev) {
+    const r = mapCanvas.getBoundingClientRect();
+    const c0 = Math.floor((ev.clientX - r.left) / r.width * GW), r0 = Math.floor((ev.clientY - r.top) / r.height * GH);
+    const rad = 3;
+    for (let dr = -rad; dr <= rad; dr++) for (let dc = -rad * 2; dc <= rad * 2; dc++) {
+      if ((dr / rad) ** 2 + (dc / (rad * 2)) ** 2 > 1) continue;
+      const rr = r0 + dr; if (rr < 0 || rr >= GH) continue; const cc = ((c0 + dc) % GW + GW) % GW; baseGrid[rr * GW + cc] = brush;
+    }
+    geoId = "custom"; $("geo").value = "custom"; custom.hidden = false; markScen(-1);
+    startT = null; worldCache = new Map(); cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => { current = run(); readouts(); drawAll(); });
+  }
+  mapCanvas.addEventListener("pointerdown", ev => {
+    const k = hitGate(ev);
+    if (k) { after = { ...after, gates: { ...after.gates, [k]: !after.gates[k] } }; markScen(-1); recompute(false); return; }
+    painting = true; mapCanvas.setPointerCapture(ev.pointerId); paint(ev);
+  });
+  mapCanvas.addEventListener("pointermove", ev => { if (painting) paint(ev); else mapCanvas.style.cursor = hitGate(ev) ? "pointer" : "crosshair"; });
+  const endPaint = () => { if (!painting) return; painting = false; recompute(true); };
+  mapCanvas.addEventListener("pointerup", endPaint); mapCanvas.addEventListener("pointercancel", endPaint);
+
+  applyScenario(SCEN[1]); markScen(1);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(redraw);
+})();
+</script>

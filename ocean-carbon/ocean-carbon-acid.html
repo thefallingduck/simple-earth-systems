@@ -1,0 +1,608 @@
+<title>Ocean Carbon and Acid</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: the same field-notebook lab bench as the other labs. Controls on the left, stacked time-series panels on the right; one column on phones. */
+:root {
+  --bg: #f1f4f4;
+  --panel: #ffffff;
+  --ink: #1b2426;
+  --muted: #5a6769;
+  --line: #d3dcdd;
+  --grid: #e6ecec;
+  --accent: #1f6a7a;       /* deep-sea teal */
+  --co2: #3c5a9a;          /* atmospheric CO2 */
+  --ph: #8a4fa3;           /* surface pH */
+  --omega: #c27a1f;        /* aragonite saturation (shells) */
+  --ccd: #2a7f8f;          /* carbonate compensation depth */
+  --air: #b04a3a;          /* share still in the air */
+  --event: #a23b3b;
+  --ghost: #96a2a4;
+  --sea: #d6e9ec;
+  --sed: #e8dcc0;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #131a1c; --panel: #1b2427; --ink: #e4ecec; --muted: #9aa8aa; --line: #324044; --grid: #253034;
+  --accent: #62bccb; --co2: #8eaaf0; --ph: #c79be0; --omega: #e8a64e; --ccd: #5fc3d2; --air: #ee8a78; --event: #e57a7a;
+  --ghost: #66767a; --sea: #1d3338; --sed: #3b3527; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #131a1c; --panel: #1b2427; --ink: #e4ecec; --muted: #9aa8aa; --line: #324044; --grid: #253034;
+  --accent: #62bccb; --co2: #8eaaf0; --ph: #c79be0; --omega: #e8a64e; --ccd: #5fc3d2; --air: #ee8a78; --event: #e57a7a;
+  --ghost: #66767a; --sea: #1d3338; --sed: #3b3527; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1200px; margin: 0 auto; padding-block: 24px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header h1 { font-family: var(--font-display); font-size: 2rem; margin: 0 0 4px; letter-spacing: -0.01em; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); max-width: 70ch; }
+.eyebrow { font-family: var(--font-data); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-bottom: 6px; }
+
+.grid { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 20px; margin-top: 20px; align-items: start; }
+@media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.controls { display: flex; flex-direction: column; gap: 18px; }
+h2 { font-family: var(--font-display); font-size: 1.05rem; margin: 0 0 8px; }
+h3 { font-family: var(--font-display); font-size: 0.95rem; margin: 0; }
+
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.presets button, .btn { font: inherit; font-size: 0.85rem; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); cursor: pointer; }
+.presets button:hover, .btn:hover { border-color: var(--accent); }
+.presets button[aria-pressed="true"] { background: var(--accent); color: var(--panel); border-color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.ctl { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; margin-bottom: 10px; }
+.ctl label { font-weight: 500; font-size: 0.9rem; }
+.ctl output { font-family: var(--font-data); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.ctl input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+.ctl .hint { grid-column: 1 / -1; font-size: 0.78rem; color: var(--muted); }
+.check { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: start; margin-bottom: 10px; }
+.check input { margin-top: 4px; accent-color: var(--accent); width: 16px; height: 16px; }
+.check label { font-weight: 500; font-size: 0.9rem; }
+.check .hint { grid-column: 2; font-size: 0.78rem; color: var(--muted); }
+
+.readouts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 560px) { .readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ro { border-left: 3px solid var(--line); padding: 2px 0 2px 10px; }
+.ro .k { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.ro .v { font-family: var(--font-data); font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.ro .s { font-size: 0.78rem; color: var(--muted); }
+.ro.co2 { border-color: var(--co2); } .ro.ph { border-color: var(--ph); } .ro.ccd { border-color: var(--ccd); } .ro.air { border-color: var(--air); }
+
+.charts { display: flex; flex-direction: column; gap: 14px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 1000px) { .pair { grid-template-columns: 1fr; } }
+.chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.78rem; color: var(--muted); }
+.legend i { display: inline-block; width: 16px; height: 0; border-top: 2.5px solid; vertical-align: middle; margin-right: 5px; }
+.legend i.dash { border-top-style: dashed; }
+canvas { display: block; width: 100%; height: 180px; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.toolbar select { font: inherit; font-size: 0.85rem; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+
+.rates { display: flex; flex-direction: column; gap: 8px; }
+.rates h4 { margin: 6px 0 0; font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.rate { display: grid; grid-template-columns: minmax(0, 16em) 1fr minmax(0, 9.5em); gap: 4px 10px; align-items: center; font-size: 0.85rem; }
+@media (max-width: 560px) { .rate { grid-template-columns: 1fr auto; } .rate .track { grid-column: 1 / -1; grid-row: 2; } }
+.rate .track { position: relative; height: 12px; background: var(--grid); border-radius: 3px; overflow: hidden; }
+.rate .bar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
+.rate .val { font-family: var(--font-data); font-size: 0.8rem; text-align: right; font-variant-numeric: tabular-nums; }
+.rate-axis { display: grid; grid-template-columns: minmax(0, 16em) 1fr minmax(0, 9.5em); gap: 10px; font-family: var(--font-data); font-size: 0.7rem; color: var(--muted); }
+.rate-axis .ticks { position: relative; height: 1.4em; }
+.rate-axis .ticks span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.rate-axis .ticks span:last-child { transform: translateX(-100%); }
+.rate-axis .ticks span:first-child { transform: none; }
+@media (max-width: 560px) { .rate-axis { grid-template-columns: 1fr; } .rate-axis > span { display: none; } }
+
+.explain { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; margin-top: 20px; }
+@media (max-width: 860px) { .explain { grid-template-columns: 1fr; } }
+.explain p, .explain li { max-width: 65ch; }
+.explain ol { padding-left: 1.2em; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.boxes { width: 100%; max-width: 520px; height: auto; display: block; margin: 4px auto 8px; }
+.boxes text { font-family: var(--font-body); font-size: 13px; fill: var(--ink); }
+.boxes .tsc { font-family: var(--font-data); font-size: 11.5px; fill: var(--muted); }
+.chemline { font-family: var(--font-data); font-size: 0.88rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; overflow-x: auto; white-space: pre; }
+details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+summary { cursor: pointer; font-weight: 600; font-family: var(--font-display); }
+.eq { font-family: var(--font-data); font-size: 0.8rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; overflow-x: auto; white-space: pre; }
+.small { font-size: 0.82rem; color: var(--muted); }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Earth History lab · ocean carbon box model</div>
+    <h1>Ocean Carbon and Acid</h1>
+    <p>When a burst of CO<sub>2</sub> hits the atmosphere, the ocean soaks most of it up, and the seawater turns more acidic. Over thousands of years, limestone on the sea floor dissolves and neutralizes that acid. Release some carbon below and watch the air, the sea surface and the deep sea floor respond.</p>
+  </header>
+
+  <div class="grid">
+    <aside class="card controls" aria-label="Model controls">
+      <div>
+        <h2>Scenarios</h2>
+        <div class="presets" id="presets"></div>
+      </div>
+
+      <div>
+        <h2>Carbon release</h2>
+        <p class="small" style="margin:0 0 8px">Every run starts in pre-industrial balance (shaded part of each plot, 280 ppm). At the red line, the carbon starts to go in.</p>
+        <div class="ctl">
+          <label for="rel">Carbon released</label><output id="relOut"></output>
+          <input type="range" id="rel" min="0" max="100" step="1">
+          <span class="hint">Humans so far: about 700 GtC since 1750. Burning all known fossil fuels: roughly 5,000 GtC. The PETM: roughly 3,000–7,000 GtC.</span>
+        </div>
+        <div class="ctl">
+          <label for="dur">Release takes</label><output id="durOut"></output>
+          <input type="range" id="dur" min="0" max="8" step="1">
+          <span class="hint">Humans have done most of ours in about 200 years. The PETM release took several thousand years.</span>
+        </div>
+      </div>
+
+      <div>
+        <h2>Ocean and sea floor</h2>
+        <div class="ctl">
+          <label for="tau">Deep-ocean mixing time</label><output id="tauOut"></output>
+          <input type="range" id="tau" min="300" max="2500" step="100">
+          <span class="hint">How long deep water takes to come back to the surface. About 1,000 years today.</span>
+        </div>
+        <div class="ctl">
+          <label for="bio">Biological pump after the event</label><output id="bioOut"></output>
+          <input type="range" id="bio" min="0" max="150" step="5">
+          <span class="hint">Plankton make organic matter and shells that sink, carrying carbon to the deep. After the end-Cretaceous impact this nearly stopped.</span>
+        </div>
+        <div class="check">
+          <input type="checkbox" id="comp">
+          <label for="comp">Sea-floor limestone responds to acid</label>
+          <span class="hint">Carbonate compensation. Turn off to make burial on the sea floor stay fixed, as if the sediments could not react.</span>
+        </div>
+        <div class="check">
+          <input type="checkbox" id="weath">
+          <label for="weath">Rock weathering speeds up when warm</label>
+          <span class="hint">The slow silicate thermostat from the Weathering Thermostat lab (3 °C warming per CO<sub>2</sub> doubling).</span>
+        </div>
+      </div>
+    </aside>
+
+    <section class="charts" aria-label="Model results">
+      <div class="card">
+        <div class="readouts">
+          <div class="ro co2"><div class="k">Peak CO₂</div><div class="v" id="roPeak"></div><div class="s" id="roPeakS"></div></div>
+          <div class="ro ph"><div class="k">Lowest pH</div><div class="v" id="roPH"></div><div class="s" id="roPHS"></div></div>
+          <div class="ro ccd"><div class="k">Shallowest CCD</div><div class="v" id="roCCD"></div><div class="s" id="roCCDS"></div></div>
+          <div class="ro air"><div class="k">Still in the air</div><div class="v" id="roAir"></div><div class="s" id="roAirS"></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="chart-head"><h3>Atmospheric CO₂ (ppm)</h3>
+          <div class="legend"><span><i style="border-color:var(--co2)"></i>this run</span><span class="ghostkey" hidden><i class="dash" style="border-color:var(--ghost)"></i>pinned run</span></div></div>
+        <canvas id="cCO2" role="img" aria-label="Atmospheric CO2 over time"></canvas>
+      </div>
+      <div class="pair">
+        <div class="card">
+          <div class="chart-head"><h3>Surface ocean pH</h3>
+            <div class="legend"><span><i style="border-color:var(--ph)"></i>this run</span><span class="ghostkey" hidden><i class="dash" style="border-color:var(--ghost)"></i>pinned</span></div></div>
+          <canvas id="cPH" role="img" aria-label="Surface ocean pH over time"></canvas>
+        </div>
+        <div class="card">
+          <div class="chart-head"><h3>Shell-building conditions (Ω aragonite)</h3>
+            <div class="legend"><span><i style="border-color:var(--omega)"></i>surface water</span><span><i class="dash" style="border-color:var(--event)"></i>shells dissolve below 1</span></div></div>
+          <canvas id="cOM" role="img" aria-label="Surface aragonite saturation over time"></canvas>
+        </div>
+      </div>
+      <div class="pair">
+        <div class="card">
+          <div class="chart-head"><h3>Carbonate compensation depth (km)</h3>
+            <div class="legend"><span><i style="border-color:var(--ccd)"></i>this run</span><span><i class="dash" style="border-color:var(--muted)"></i>pre-event</span></div></div>
+          <canvas id="cCCD" role="img" aria-label="Carbonate compensation depth over time"></canvas>
+        </div>
+        <div class="card">
+          <div class="chart-head"><h3>Released carbon still in the air (%)</h3>
+            <div class="legend"><span><i style="border-color:var(--air)"></i>this run</span><span class="ghostkey" hidden><i class="dash" style="border-color:var(--ghost)"></i>pinned</span></div></div>
+          <canvas id="cAF" role="img" aria-label="Share of released carbon still in the atmosphere over time"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="chart-head"><h3>How fast? Compared with today</h3><span class="small">log scales</span></div>
+        <div class="rates" id="rates"></div>
+        <p class="small" id="rateSummary" style="margin:10px 0 0"></p>
+      </div>
+      <div class="toolbar">
+        <label for="runLen" class="small">Run length</label>
+        <select id="runLen">
+          <option value="2000">2,000 years</option>
+          <option value="10000">10,000 years</option>
+          <option value="50000" selected>50,000 years</option>
+          <option value="200000">200,000 years</option>
+          <option value="500000">500,000 years</option>
+        </select>
+        <button class="btn" id="pin" type="button">Pin this run to compare</button>
+        <button class="btn" id="unpin" type="button" hidden>Clear pinned run</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="explain">
+    <section class="card">
+      <h2>Where the carbon goes</h2>
+      <svg class="boxes" viewBox="0 0 545 300" role="img" aria-label="Boxes for atmosphere, surface ocean, deep ocean and sea-floor sediments, with arrows showing how fast carbon moves between them">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+        <rect x="150" y="8" width="220" height="44" rx="8" fill="var(--bg)" stroke="var(--co2)" stroke-width="2"/>
+        <text x="260" y="35" text-anchor="middle">Atmosphere</text>
+        <rect x="20" y="96" width="480" height="40" rx="6" fill="var(--sea)" stroke="var(--accent)" stroke-width="1.5"/>
+        <text x="260" y="121" text-anchor="middle">Surface ocean (top 100 m)</text>
+        <rect x="20" y="146" width="480" height="84" rx="6" fill="var(--sea)" stroke="var(--accent)" stroke-width="1.5"/>
+        <text x="260" y="194" text-anchor="middle">Deep ocean</text>
+        <rect x="20" y="240" width="480" height="40" rx="6" fill="var(--sed)" stroke="var(--line)" stroke-width="1.5"/>
+        <text x="260" y="265" text-anchor="middle">Sea-floor limestone (CaCO₃ ooze)</text>
+        <path d="M230 54 L230 92" stroke="var(--muted)" stroke-width="2" marker-end="url(#ah)" fill="none"/>
+        <path d="M290 92 L290 56" stroke="var(--muted)" stroke-width="2" marker-end="url(#ah)" fill="none"/>
+        <text class="tsc" x="300" y="78">gas exchange · ~1 yr</text>
+        <path d="M70 138 L70 178" stroke="var(--muted)" stroke-width="2" marker-end="url(#ah)" fill="none"/>
+        <path d="M100 178 L100 140" stroke="var(--muted)" stroke-width="2" marker-end="url(#ah)" fill="none"/>
+        <text class="tsc" x="110" y="168">mixing · ~1,000 yr</text>
+        <path d="M470 236 L470 210" stroke="var(--muted)" stroke-width="2" marker-end="url(#ah)" fill="none"/>
+        <text class="tsc" x="320" y="222">dissolves · ~10 kyr</text>
+        <path d="M480 30 Q505 30 505 90" stroke="var(--muted)" stroke-width="2" marker-end="url(#ah)" fill="none" stroke-dasharray="4 3"/>
+        <text class="tsc" x="378" y="22">weathering · ~100 kyr</text>
+      </svg>
+      <p><b>Centuries:</b> CO<sub>2</sub> dissolves into the surface ocean, and mixing slowly carries it into the deep. After about 1,000–2,000 years, the ocean holds most of the released carbon. That is why the "still in the air" curve falls quickly at first.</p>
+      <p><b>Thousands of years:</b> The extra acid uses up carbonate ion in seawater. The depth below which limestone dissolves (the <b>carbonate compensation depth</b>, or CCD) moves up, sometimes by kilometers. Old limestone on the sea floor dissolves, adding back carbonate ion and letting the ocean take up still more CO<sub>2</sub>. In PETM cores, the white limestone suddenly turns into red clay for this reason.</p>
+      <p><b>Hundreds of thousands of years:</b> Only rock weathering on land removes the last few percent. This is the slow thermostat in the Weathering Thermostat lab.</p>
+      <div class="chemline">CO₂ + CO₃²⁻ + H₂O → 2 HCO₃⁻</div>
+      <p class="small">Each CO<sub>2</sub> the ocean takes up uses one carbonate ion, the same ion that corals, clams and plankton need to build their shells. Ω above 1 means shells can form; below 1, unprotected aragonite starts to dissolve.</p>
+    </section>
+    <section class="card">
+      <h2>Try this</h2>
+      <ol>
+        <li>Load <b>Humans: 1,000 GtC</b>. How much of the carbon is still in the air after 1,000 years? After 10,000 years? Is any of it still there at the end?</li>
+        <li>Compare the surface pH drop with the CO<sub>2</sub> rise. When CO<sub>2</sub> doubles, does pH fall by half? (pH is a log scale: a fall of 0.3 means about twice as much acid.)</li>
+        <li>Load <b>PETM-style release</b>. How far up does the CCD move? What would a sediment core from 4 km depth look like before, during and after the event?</li>
+        <li>Pin the PETM run, then load <b>Same carbon, 200 years</b>. Same amount of carbon, released fast. Which run reaches a higher CO<sub>2</sub> peak and a lower pH? Why does speed matter if the amount is the same?</li>
+        <li>With the fast release loaded, turn off <b>Sea-floor limestone responds to acid</b>. What changes in the first 2,000 years? What changes after 10,000 years?</li>
+        <li>Look at the CCD after the PETM release. It ends up deeper than where it started for a while. Why might the ocean "overshoot" like that? (Hint: weathering on a warm Earth sends extra carbonate to the sea.)</li>
+        <li>Load <b>Biological pump collapse</b>. No carbon was added, so why does CO<sub>2</sub> rise? What does that tell you about life's role in keeping CO<sub>2</sub> low?</li>
+        <li>Use the rates panel. How many times faster are humans raising CO<sub>2</sub> than the PETM did in this model? Which matters more for sea life, the size of the release or its speed?</li>
+      </ol>
+      <details>
+        <summary>Model details for instructors</summary>
+        <p class="small">Three ocean–atmosphere reservoirs track dissolved inorganic carbon (DIC) and alkalinity (ALK). The atmosphere and surface ocean are kept in gas equilibrium at every step (gas exchange takes about a year, which is shorter than anything plotted). Carbonate chemistry is solved exactly from DIC and ALK, including borate and water, with standard seawater constants (Lueker 2000 for K₁ and K₂, Dickson 1990 for borate, Weiss 1974 for CO₂ solubility, Mucci 1983 for calcite and aragonite) at 18 °C for the surface and 2 °C for the deep, salinity 35. Time step up to 25 years, Runge–Kutta 4.</p>
+        <div class="eq">Air + surface:  dX/dt   = V + release + W_c + Q(DIC_d − DIC_s) − E − R
+Surface ALK:    dA_s/dt = [2(W_s + W_c) + Q(A_d − A_s) − 2R] / M_s
+Deep DIC:       dC_d/dt = [Q(DIC_s − DIC_d) + E + R − B] / M_d
+Deep ALK:       dA_d/dt = [Q(A_s − A_d) + 2(R − B)] / M_d
+Burial:         B = R × (share of sea floor above the CCD)
+CCD depth:      z = 4.6 km + ln([CO₃²⁻]_deep / [CO₃²⁻]_deep,0) / 0.25 km⁻¹
+Weathering:     W = W₀ × e^(0.09·ΔT) × (pCO₂/280)^0.25,   ΔT = 3 °C × log₂(pCO₂/280)
+pH, Ω:          solved from DIC and ALK;  Ω = [Ca²⁺][CO₃²⁻] / K_sp(aragonite)</div>
+        <p class="small"><b>Teaching values</b> (picked so the pre-industrial ocean looks about right, not measured inputs): surface box 3.7 × 10¹⁹ kg, deep box 1.36 × 10²¹ kg, Q = deep mass ÷ mixing time, surface ALK 2,300 µmol/kg, organic export E = 2.7 × 10¹⁴ mol/yr (about 3 GtC/yr reaching the deep box), CaCO₃ export R = 6 × 10¹³ mol/yr, carbonate weathering 1.2 × 10¹³ and silicate weathering 7.5 × 10¹² mol/yr (equal to volcanic outgassing V). The sea-floor depth profile is a smooth S-curve set so that one-third of the CaCO₃ rain is buried before the event, with the CCD at 4.6 km. Shallow-water reefs and shelf carbonates are left out, and the sea floor never runs out of limestone to dissolve. The model starts at 8.17 surface pH and Ω aragonite 3.4. Air–sea gas exchange is instant, ocean temperature does not change with climate, and calcium stays fixed. Today's rate of 2.5 ppm/yr is the Mauna Loa average growth for about 2015–2024; the surface pH decline of about 0.017 per decade comes from ocean time-series stations such as Hawaii (HOT) and Bermuda (BATS). 1 ppm of CO<sub>2</sub> is 2.12 GtC. Treat the results as a teaching sketch, not a forecast. With the sliders at their defaults, the airborne fractions are close to published long-tail estimates (roughly 15–35% once the ocean has mixed, after 1,000–2,000 years, and a few percent after 10,000 years or more; Archer and others, 2009).</p>
+      </details>
+    </section>
+  </div>
+</div>
+
+<script>
+// ---------- ocean carbon model (shared by page and tests) ----------
+function makeModel() {
+  const S = 35;
+  function consts(Tc) {
+    const T = Tc + 273.15, lnT = Math.log(T), sq = Math.sqrt(S);
+    const K1 = Math.pow(10, -(3633.86 / T - 61.2172 + 9.6777 * lnT - 0.011555 * S + 0.0001152 * S * S));
+    const K2 = Math.pow(10, -(471.78 / T + 25.9290 - 3.16967 * lnT - 0.01781 * S + 0.0001122 * S * S));
+    const KB = Math.exp((-8966.90 - 2890.53 * sq - 77.942 * S + 1.728 * S * sq - 0.0996 * S * S) / T
+      + 148.0248 + 137.1942 * sq + 1.62142 * S - (24.4344 + 25.085 * sq + 0.2474 * S) * lnT + 0.053105 * sq * T);
+    const Kw = Math.exp(148.96502 - 13847.26 / T - 23.6521 * lnT + (118.67 / T - 5.977 + 1.0495 * lnT) * sq - 0.01615 * S);
+    const t = T / 100;
+    const K0 = Math.exp(-60.2409 + 93.4517 / t + 23.3585 * Math.log(t) + S * (0.023517 - 0.023656 * t + 0.0047036 * t * t));
+    const lg = Math.log10(T);
+    const KspA = Math.pow(10, -171.945 - 0.077993 * T + 2903.293 / T + 71.595 * lg + (-0.068393 + 0.0017276 * T + 88.135 / T) * sq - 0.10018 * S + 0.0059415 * S * sq);
+    const KspC = Math.pow(10, -171.9065 - 0.077993 * T + 2839.319 / T + 71.595 * lg + (-0.77712 + 0.0028426 * T + 178.34 / T) * sq - 0.07711 * S + 0.0041249 * S * sq);
+    return { K1, K2, KB, Kw, K0, KspA, KspC, BT: 4.16e-4 * S / 35 };
+  }
+  const KS = consts(18), KD = consts(2);
+  const CA = 0.01028;
+  // solve for [H+] given DIC and ALK (mol/kg), Newton in ln H with bisection safety
+  function solveH(c, dic, alk, h0) {
+    let lo = 1e-10, hi = 1e-5, h = h0 && h0 > lo && h0 < hi ? h0 : 1e-8;
+    const f = h => { const d = h * h + c.K1 * h + c.K1 * c.K2;
+      return dic * (c.K1 * h + 2 * c.K1 * c.K2) / d + c.BT * c.KB / (c.KB + h) + c.Kw / h - h - alk; };
+    for (let it = 0; it < 60; it++) {
+      const fh = f(h);
+      if (fh > 0) lo = h; else hi = h;           // f decreases with h
+      const e = h * 1e-6, d = (f(h + e) - fh) / e;
+      let hn = h - fh / d;
+      if (!(hn > lo && hn < hi)) hn = Math.sqrt(lo * hi);
+      if (Math.abs(hn - h) < 1e-12 * h) { h = hn; break; }
+      h = hn;
+    }
+    return h;
+  }
+  function chem(c, dic, alk, h0) {
+    const h = solveH(c, dic, alk, h0), d = h * h + c.K1 * h + c.K1 * c.K2;
+    const co2 = dic * h * h / d, co3 = dic * c.K1 * c.K2 / d;
+    return { h, pH: -Math.log10(h), pco2: co2 / c.K0 * 1e6, co3, omA: CA * co3 / c.KspA, omC: CA * co3 / c.KspC };
+  }
+  // ---- reservoirs and fluxes (teaching values) ----
+  const MS = 3.7e19, MD = 1.36e21;    // kg: surface (top 100 m), deep ocean
+  const MOLPPM = 1.767e14;            // mol C per ppm (2.12 GtC)
+  const MOLGT = 1e15 / 12;            // mol per GtC
+  const P0 = 280, AS0 = 2300e-6;
+  const E0 = 2.7e14, R0 = 6e13;       // organic and CaCO3 export, mol/yr
+  const WC0 = 1.2e13, WS0 = 7.5e12;   // carbonate and silicate weathering, mol/yr (WS0 = volcanic outgassing)
+  const B0 = WC0 + WS0, F0 = B0 / R0; // burial and fraction of seafloor above the CCD
+  const ZCCD0 = 4.6, WH = 0.9, ZC = ZCCD0 + WH * Math.log(1 / F0 - 1);
+  const ALPHA = 0.25;                 // per km: how fast calcite saturation rises with depth
+  const above = z => 1 / (1 + Math.exp(-(z - ZC) / WH));  // share of seafloor shallower than z
+  // surface DIC for 280 ppm
+  let CS0 = 1.9e-3; for (let i = 0; i < 50; i++) { const p = chem(KS, CS0, AS0).pco2; const p2 = chem(KS, CS0 + 1e-7, AS0).pco2; CS0 -= (p - P0) / ((p2 - p) / 1e-7); }
+  function base(tau) {
+    const Q = MD / tau;
+    const CD0 = CS0 + (E0 + R0 - B0) / Q, AD0 = AS0 + 2 * (R0 - B0) / Q;
+    const co3d0 = chem(KD, CD0, AD0).co3;
+    return { Q, CD0, AD0, co3d0, X0: P0 * MOLPPM + MS * CS0, OC0: MS * CS0 + MD * CD0 };
+  }
+  // atmosphere and surface ocean kept in balance: find surface DIC so that air pCO2 = sea pCO2
+  function split(X, As, guess, hg) {
+    let cs = guess, ch;
+    for (let i = 0; i < 30; i++) {
+      ch = chem(KS, cs, As, hg); const g = ch.pco2 * MOLPPM + MS * cs - X;
+      const e = cs * 1e-6, ch2 = chem(KS, cs + e, As, ch.h);
+      const dg = (ch2.pco2 - ch.pco2) / e * MOLPPM + MS;
+      let n = cs - g / dg; if (n <= 1e-5) n = cs / 2;
+      if (Math.abs(n - cs) < 1e-13) { cs = n; break; } cs = n; hg = ch.h;
+    }
+    return { cs, ch: chem(KS, cs, As, ch.h) };
+  }
+  function run(par) {
+    // par: rel (GtC), dur (yr), tau (yr), bio (×), comp (bool), weath (bool), len (yr)
+    const b = base(par.tau), Q = b.Q;
+    const pre = 0.1 * par.len, dt = Math.min(25, par.len / 8000);
+    const nPre = Math.round(pre / dt), n = nPre + Math.round(par.len / dt);
+    const relRate = par.rel * MOLGT / Math.max(par.dur, dt);   // mol/yr
+    let st = { X: b.X0, As: AS0, Cd: b.CD0, Ad: b.AD0 };
+    let csG = CS0, hG = 1e-8;
+    const out = { t: new Float64Array(n + 1), p: new Float64Array(n + 1), pH: new Float64Array(n + 1), om: new Float64Array(n + 1),
+      ccd: new Float64Array(n + 1), af: new Float64Array(n + 1), T: new Float64Array(n + 1) };
+    let released = 0;
+    function diag(s) {
+      const sp = split(s.X, s.As, csG, hG); csG = sp.cs; hG = sp.ch.h;
+      const cd = chem(KD, s.Cd, s.Ad);
+      let z = ZCCD0 + Math.log(cd.co3 / b.co3d0) / ALPHA; z = Math.min(6.8, Math.max(0, z));
+      return { cs: sp.cs, ch: sp.ch, z };
+    }
+    const wf0 = p => par.weath ? Math.exp(0.09 * 3 * Math.log2(p / P0)) * Math.pow(p / P0, 0.25) : 1;
+    function deriv(s, t) {
+      const after = t >= 0, f = after ? par.bio : 1;
+      const d = diag(s), p = d.ch.pco2;
+      const E = E0 * f, R = R0 * f;
+      const WC = WC0 * wf0(p), WS = WS0 * wf0(p);
+      const B = par.comp ? R * above(d.z) : WC + WS;   // off: burial simply matches what rivers bring
+      const pulse = after && t < Math.max(par.dur, dt) ? relRate : 0;
+      return {
+        X: WS0 + pulse + WC + Q * (s.Cd - d.cs) - E - R,
+        As: (2 * (WS + WC) + Q * (s.Ad - s.As) - 2 * R) / MS,
+        Cd: (Q * (d.cs - s.Cd) + E + R - B) / MD,
+        Ad: (Q * (s.As - s.Ad) + 2 * (R - B)) / MD,
+      };
+    }
+    const add = (s, k, h) => ({ X: s.X + h * k.X, As: s.As + h * k.As, Cd: s.Cd + h * k.Cd, Ad: s.Ad + h * k.Ad });
+    for (let i = 0; i <= n; i++) {
+      const t = (i - nPre) * dt;
+      const d = diag(st);
+      out.t[i] = t; out.p[i] = d.ch.pco2; out.pH[i] = d.ch.pH; out.om[i] = d.ch.omA; out.ccd[i] = d.z;
+      out.T[i] = 3 * Math.log2(d.ch.pco2 / P0);
+      out.af[i] = released > 1e-6 ? 100 * (d.ch.pco2 - P0) * MOLPPM / released : NaN;
+      if (i === n) break;
+      const k1 = deriv(st, t), k2 = deriv(add(st, k1, dt / 2), t + dt / 2), k3 = deriv(add(st, k2, dt / 2), t + dt / 2), k4 = deriv(add(st, k3, dt), t + dt);
+      st = { X: st.X + dt / 6 * (k1.X + 2 * k2.X + 2 * k3.X + k4.X), As: st.As + dt / 6 * (k1.As + 2 * k2.As + 2 * k3.As + k4.As),
+        Cd: st.Cd + dt / 6 * (k1.Cd + 2 * k2.Cd + 2 * k3.Cd + k4.Cd), Ad: st.Ad + dt / 6 * (k1.Ad + 2 * k2.Ad + 2 * k3.Ad + k4.Ad) };
+      if (t >= 0 && t < Math.max(par.dur, dt)) released += relRate * Math.min(dt, Math.max(par.dur, dt) - t);
+    }
+    // summary
+    let up = 0, pHdown = 0, iMax = nPre, iMinPH = nPre, iMinZ = nPre;
+    for (let i = nPre; i < n; i++) {
+      const r = (out.p[i + 1] - out.p[i]) / dt; if (r > up) up = r;
+      const q = (out.pH[i] - out.pH[i + 1]) / dt; if (q > pHdown) pHdown = q;
+    }
+    for (let i = nPre; i <= n; i++) { if (out.p[i] > out.p[iMax]) iMax = i; if (out.pH[i] < out.pH[iMinPH]) iMinPH = i; if (out.ccd[i] < out.ccd[iMinZ]) iMinZ = i; }
+    // share still in the air: compare with the same run without the release, so a pump change is not counted
+    if (par.bio !== 1 && par.rel > 0 && !par._noRel) {
+      const ref = run(Object.assign({}, par, { rel: 0, _noRel: true }));
+      let rel2 = 0; const rr = par.rel * MOLGT;
+      for (let i = 0; i <= n; i++) { const t = out.t[i]; rel2 = t <= 0 ? 0 : rr * Math.min(1, t / Math.max(par.dur, dt));
+        out.af[i] = rel2 > 1e-6 ? 100 * (out.p[i] - ref.p[i]) * MOLPPM / rel2 : NaN; }
+    }
+    const at = yr => { const i = nPre + Math.round(yr / dt); return i <= n ? i : -1; };
+    return Object.assign(out, { dt, nPre, pre, up, pHdown, iMax, iMinPH, iMinZ, at, len: par.len, rel: par.rel });
+  }
+  return { run, chem, KS, KD, CS0, AS0, base, P0, MOLPPM };
+}
+
+(function () {
+  const M = makeModel();
+  const $ = id => document.getElementById(id);
+
+  // ---------- controls ----------
+  const relMax = 10000;
+  const sliderToRel = v => v === 0 ? 0 : Math.round(Math.exp(Math.log(50) + (Math.log(relMax) - Math.log(50)) * (v - 1) / 99) / 10) * 10;
+  const relToSlider = g => g <= 0 ? 0 : Math.max(1, Math.round(1 + 99 * (Math.log(g) - Math.log(50)) / (Math.log(relMax) - Math.log(50))));
+  const DUR = [100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];  // years
+  let relExact = null;   // presets keep their round numbers until the slider moves
+  const PRESETS = [
+    { name: "No change", rel: 0, dur: 200, tau: 1000, bio: 100, comp: true, weath: true, len: 50000 },
+    { name: "Humans: 1,000 GtC", rel: 1000, dur: 200, tau: 1000, bio: 100, comp: true, weath: true, len: 50000 },
+    { name: "Humans: all fossil fuel", rel: 5000, dur: 500, tau: 1000, bio: 100, comp: true, weath: true, len: 200000 },
+    { name: "PETM-style release", rel: 4500, dur: 5000, tau: 1000, bio: 100, comp: true, weath: true, len: 50000 },
+    { name: "Same carbon, 200 years", rel: 4500, dur: 200, tau: 1000, bio: 100, comp: true, weath: true, len: 50000 },
+    { name: "Biological pump collapse", rel: 0, dur: 200, tau: 1000, bio: 10, comp: true, weath: true, len: 10000 },
+  ];
+  const presetBox = $("presets");
+  PRESETS.forEach((pr, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = pr.name; b.id = "preset" + i;
+    b.addEventListener("click", () => { applyPreset(pr); markPreset(i); update(); });
+    presetBox.appendChild(b);
+  });
+  function markPreset(i) { [...presetBox.children].forEach((b, j) => b.setAttribute("aria-pressed", String(i === j))); }
+  function applyPreset(pr) {
+    $("rel").value = relToSlider(pr.rel); relExact = pr.rel; $("dur").value = DUR.indexOf(pr.dur); $("tau").value = pr.tau; $("bio").value = pr.bio;
+    $("comp").checked = pr.comp; $("weath").checked = pr.weath; $("runLen").value = String(pr.len);
+  }
+  function params() {
+    return { rel: relExact != null ? relExact : sliderToRel(+$("rel").value), dur: DUR[+$("dur").value], tau: +$("tau").value, bio: +$("bio").value / 100,
+      comp: $("comp").checked, weath: $("weath").checked, len: +$("runLen").value };
+  }
+
+  const fmtP = p => p >= 1000 ? (Math.round(p / 10) * 10).toLocaleString() : Math.round(p).toString();
+  const fmtYr = y => y >= 10000 ? (y / 1000).toLocaleString() + " kyr" : Math.round(y).toLocaleString() + " yr";
+  let pinned = null, current = null, curPar = null;
+
+  function update(fromUser) {
+    if (fromUser) markPreset(-1);
+    const par = params(); curPar = par;
+    $("relOut").textContent = par.rel.toLocaleString() + " GtC";
+    $("durOut").textContent = par.dur.toLocaleString() + " years";
+    $("tauOut").textContent = par.tau.toLocaleString() + " years";
+    $("bioOut").textContent = Math.round(par.bio * 100) + "% of today";
+
+    current = M.run(par);
+    const c = current, n = c.t.length - 1;
+    $("roPeak").textContent = fmtP(c.p[c.iMax]) + " ppm";
+    const dT = 3 * Math.log2(c.p[c.iMax] / 280);
+    $("roPeakS").textContent = dT > 0.05 ? "about +" + dT.toFixed(1) + " °C of warming" : "no warming";
+    $("roPH").textContent = c.pH[c.iMinPH].toFixed(2);
+    $("roPHS").textContent = "from " + c.pH[0].toFixed(2) + "; Ω arag. " + c.om[c.iMinPH].toFixed(1);
+    $("roCCD").textContent = c.ccd[c.iMinZ].toFixed(1) + " km";
+    $("roCCDS").textContent = c.ccd[c.iMinZ] <= 0.05 ? "reached the surface" : "from " + c.ccd[0].toFixed(1) + " km deep";
+    if (par.rel > 0) {
+      const i1 = c.at(1000);
+      $("roAir").textContent = Math.round(c.af[n]) + "%";
+      $("roAirS").textContent = "at the end" + (i1 >= 0 && i1 < n ? "; " + Math.round(c.af[i1]) + "% after 1,000 yr" : "");
+    } else { $("roAir").textContent = "—"; $("roAirS").textContent = "nothing released"; }
+    drawRates();
+    drawAll();
+  }
+
+  // ---------- rate comparison ----------
+  const HUMAN_PPM_YR = 2.5;       // Mauna Loa, about 2015–2024
+  const HUMAN_PH_CENT = 0.17;     // about 0.017 pH per decade at ocean time-series stations
+  function rateRows(rows, LO, HI, fmt, ticks) {
+    const w = r => r <= 0 ? 0 : Math.max(1, Math.min(100, 100 * (Math.log10(r) - LO) / (HI - LO)));
+    return rows.map(([k, r, col]) =>
+      `<div class="rate"><span>${k}</span><div class="track"><div class="bar" style="width:${w(r)}%;background:var(${col})"></div></div><span class="val">${r > 1e-9 ? fmt(r) : "none"}</span></div>`).join("") +
+      `<div class="rate-axis"><span></span><div class="ticks">${ticks.map(([e, l]) => `<span style="left:${100 * (e - LO) / (HI - LO)}%">${l}</span>`).join("")}</div><span></span></div>`;
+  }
+  const fmtPPM = r => r >= 0.1 ? r.toFixed(r >= 10 ? 0 : 1) + " ppm/yr" : r >= 0.001 ? (r * 1000).toFixed(0) + " ppm/kyr" : (r * 1000).toFixed(1) + " ppm/kyr";
+  const fmtPH = r => r >= 0.01 ? r.toFixed(r >= 1 ? 1 : 2) + " per century" : (r * 10).toFixed(2) + " per kyr";
+  function drawRates() {
+    const c = current, par = curPar;
+    const releasePPM = par.rel > 0 ? par.rel / Math.max(par.dur, c.dt) / 2.12 : 0;
+    const html = `<h4>CO₂ rise in the air</h4>` + rateRows([
+      ["Humans today", HUMAN_PPM_YR, "--event"],
+      ["This run: fastest rise", c.up, "--co2"],
+      ["This run: carbon going in, if it all stayed in the air", releasePPM, "--ghost"],
+    ], -4, 2, fmtPPM, [[-4, "0.0001"], [-2, "0.01"], [0, "1"], [2, "100 ppm/yr"]]) +
+    `<h4>Surface pH drop</h4>` + rateRows([
+      ["Humans today", HUMAN_PH_CENT, "--event"],
+      ["This run: fastest drop", c.pHdown * 100, "--ph"],
+    ], -4, 1, fmtPH, [[-4, "0.0001"], [-2, "0.01"], [0, "1"], [1, "10 per century"]]);
+    $("rates").innerHTML = html;
+    const up = c.up;
+    $("rateSummary").innerHTML = up > 1e-6
+      ? (HUMAN_PPM_YR >= up
+        ? `Humans are raising CO₂ about <b>${(HUMAN_PPM_YR / up).toFixed(up > 0.25 ? 1 : 0)}×</b> faster than the fastest rise in this run. The faster carbon goes in, the less time the deep ocean and the sea floor have to neutralize it, so surface water acidifies more.`
+        : `This run raises CO₂ about <b>${(up / HUMAN_PPM_YR).toFixed(1)}×</b> faster than humans are today.`)
+      : `No CO₂ rise in this run.`;
+  }
+
+  $("rel").addEventListener("input", () => { relExact = null; });
+  ["rel", "dur", "tau", "bio"].forEach(id => $(id).addEventListener("input", () => schedule(true)));
+  ["comp", "weath"].forEach(id => $(id).addEventListener("change", () => update(true)));
+  $("runLen").addEventListener("change", () => update(true));
+  let raf = 0, rafUser = false;
+  function schedule(u) { rafUser = rafUser || u; if (raf) return; raf = requestAnimationFrame(() => { raf = 0; const x = rafUser; rafUser = false; update(x); }); }
+  $("pin").addEventListener("click", () => { pinned = current; $("unpin").hidden = false; document.querySelectorAll(".ghostkey").forEach(e => e.hidden = false); drawAll(); });
+  $("unpin").addEventListener("click", () => { pinned = null; $("unpin").hidden = true; document.querySelectorAll(".ghostkey").forEach(e => e.hidden = true); drawAll(); });
+
+  // ---------- charts ----------
+  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  function niceTicks(lo, hi, count) {
+    const span = hi - lo || 1, raw = span / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map(s => s * mag).find(s => span / s <= count) || 10 * mag;
+    const out = []; for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10));
+    return out;
+  }
+  // Fixed axes that only step out when the data outgrow them, so a bigger change looks bigger.
+  const ladder = (v, steps) => steps.find(s => v <= s) || steps[steps.length - 1];
+  const ladderDown = (v, steps) => steps.find(s => v >= s) ?? steps[steps.length - 1];
+  const RANGES = {
+    co2: (lo, hi) => [0, ladder(hi * 1.05, [600, 1000, 1500, 2000, 3000, 5000, 8000])],
+    ph: (lo, hi) => [ladderDown(lo - 0.02, [7.8, 7.6, 7.4, 7.2, 7.0, 6.8, 6.5]), hi > 8.28 ? 8.6 : 8.3],
+    om: (lo, hi) => [0, ladder(hi * 1.05, [4, 6, 10, 15])],
+    ccd: () => [7, 0],          // depth axis: surface at the top
+    af: () => [0, 100],
+  };
+  const xLabel = (v, len, last) => {
+    if (Math.abs(v) < 1e-9) return "event";
+    const s = len <= 2000 ? Math.abs(v).toLocaleString() : (Math.abs(v) / 1000).toLocaleString();
+    return (v < 0 ? "−" : "+") + s + (last ? (len <= 2000 ? " yr" : " kyr") : "");
+  };
+
+  function chart(canvas, { series, hlines = [], unitFmt, range }) {
+    const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w) return;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    const L = 48, R = 12, Tp = 10, B = 28, pw = w - L - R, ph = h - Tp - B;
+    const main = series[series.length - 1];
+    const tMin = main.t[0], tMax = main.t[main.t.length - 1], len = tMax;
+    let lo = Infinity, hi = -Infinity;
+    series.forEach(s => { for (let i = 0; i < s.y.length; i++) { if (s.t[i] > tMax) break; if (s.t[i] < tMin || !Number.isFinite(s.y[i])) continue; lo = Math.min(lo, s.y[i]); hi = Math.max(hi, s.y[i]); } });
+    const [y0, y1] = range(lo, hi);
+    const X = t => L + pw * (t - tMin) / (tMax - tMin), Y = v => Tp + ph * (1 - (v - y0) / (y1 - y0));
+    g.font = `11px ${css("--font-data")}`; g.textBaseline = "middle";
+    g.strokeStyle = css("--grid"); g.fillStyle = css("--muted"); g.lineWidth = 1; g.textAlign = "right";
+    niceTicks(Math.min(y0, y1), Math.max(y0, y1), 4).forEach(v => { const y = Math.round(Y(v)) + 0.5; g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke(); g.fillText(unitFmt(v), L - 6, y); });
+    g.textBaseline = "top";
+    const xt = niceTicks(tMin, tMax, w < 420 ? 4 : 7);
+    xt.forEach(v => { const last = Math.abs(v - tMax) < 1e-6; g.textAlign = last ? "right" : "center"; g.fillText(xLabel(v, len, last), last ? L + pw : X(v), Tp + ph + 8); });
+    g.strokeStyle = css("--line"); g.beginPath(); g.moveTo(L, Tp + ph + 0.5); g.lineTo(L + pw, Tp + ph + 0.5); g.stroke();
+    g.save(); g.beginPath(); g.rect(L, Tp, pw, ph); g.clip();
+    g.fillStyle = css("--grid"); g.globalAlpha = 0.6; g.fillRect(L, Tp, X(0) - L, ph); g.globalAlpha = 1;
+    g.strokeStyle = css("--event"); g.lineWidth = 1.5; g.beginPath(); g.moveTo(Math.round(X(0)) + 0.5, Tp); g.lineTo(Math.round(X(0)) + 0.5, Tp + ph); g.stroke();
+    hlines.forEach(hl => { g.setLineDash([5, 4]); g.strokeStyle = css(hl.color); g.lineWidth = 1.3; g.beginPath(); g.moveTo(L, Y(hl.y)); g.lineTo(L + pw, Y(hl.y)); g.stroke(); g.setLineDash([]); });
+    series.forEach(s => {
+      g.strokeStyle = css(s.color); g.lineWidth = s.width || 2.5; g.setLineDash(s.dash ? [6, 4] : []);
+      g.beginPath(); let started = false;
+      for (let i = 0; i < s.y.length; i++) { if (s.t[i] > tMax) break; if (s.t[i] < tMin || !Number.isFinite(s.y[i])) { started = false; continue; } const x = X(s.t[i]), y = Y(s.y[i]); started ? g.lineTo(x, y) : g.moveTo(x, y); started = true; }
+      g.stroke();
+    });
+    g.setLineDash([]);
+    const k = main.y.length - 1;
+    if (Number.isFinite(main.y[k])) { g.fillStyle = css(main.color); g.beginPath(); g.arc(X(main.t[k]), Y(main.y[k]), 3.5, 0, 7); g.fill(); }
+    g.restore();
+  }
+
+  function drawAll() {
+    if (!current) return;
+    const c = current, ghost = pinned;
+    const gs = key => ghost ? [{ t: ghost.t, y: ghost[key], color: "--ghost", dash: true, width: 2 }] : [];
+    chart($("cCO2"), { series: [...gs("p"), { t: c.t, y: c.p, color: "--co2" }], unitFmt: fmtP, range: RANGES.co2, hlines: [{ y: 280, color: "--muted" }] });
+    chart($("cPH"), { series: [...gs("pH"), { t: c.t, y: c.pH, color: "--ph" }], unitFmt: v => v.toFixed(1), range: RANGES.ph });
+    chart($("cOM"), { series: [...gs("om"), { t: c.t, y: c.om, color: "--omega" }], unitFmt: v => v.toFixed(0), range: RANGES.om, hlines: [{ y: 1, color: "--event" }] });
+    chart($("cCCD"), { series: [...gs("ccd"), { t: c.t, y: c.ccd, color: "--ccd" }], unitFmt: v => v.toFixed(0), range: RANGES.ccd, hlines: [{ y: c.ccd[0], color: "--muted" }] });
+    chart($("cAF"), { series: [...gs("af"), { t: c.t, y: c.af, color: "--air" }], unitFmt: v => v.toFixed(0), range: RANGES.af });
+  }
+
+  let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(drawAll, 80); });
+  try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAll); } catch (e) {}
+  new MutationObserver(drawAll).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+  applyPreset(PRESETS[1]); markPreset(1); update(false);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawAll);
+  window.__oceanLab = { M, params, get current() { return current; } };
+})();
+</script>
